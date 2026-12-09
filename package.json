@@ -1,0 +1,60 @@
+{
+  "name": "vibemusic-hub",
+  "productName": "VibeMusic Hub",
+  "version": "0.1.0",
+  "description": "Todos os seus streamings de música em um só lugar. Feito para Linux pela Vetorial Tech.",
+  "main": "src/main.js",
+  "author": "Vetorial Tech <vetorialtech.dev@gmail.com>",
+  "homepage": "https://vetorial.tech",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron --no-sandbox .",
+    "dist": "electron-builder --linux AppImage deb tar.gz"
+  },
+  "devDependencies": {
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "tech.vetorial.vibemusichub",
+    "productName": "VibeMusic Hub",
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "45.5.0",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "maintainer": "Vetorial Tech <vetorialtech.dev@gmail.com>",
+      "synopsis": "Todos os seus streamings de música em um só lugar",
+      "desktop": {
+        "entry": {
+          "Name": "VibeMusic Hub",
+          "Comment": "Deezer, Spotify e outros streamings em um só app",
+          "Categories": "AudioVideo;Audio;Player;Music;",
+          "StartupWMClass": "vibemusic-hub"
+        }
+      },
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "syncDesktopName": true
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libasound2 | libasound2t64",
+        "libxss1",
+        "libnotify4"
+      ]
+    }
+  },
+  "desktopName": "vibemusic-hub.desktop"
+}

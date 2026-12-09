@@ -1,0 +1,220 @@
+'use strict';
+// VibeMusic Hub, por Vetorial Tech.
+// Electron da castlabs (necessário para o Widevine tocar Spotify, Deezer e Tidal no Linux).
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Notification, nativeTheme } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const SERVICES = require('./services');
+
+// Teclas de mídia e controle pelo sistema (MPRIS) vêm do próprio Chromium.
+app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
+app.commandLine.appendSwitch('disable-features', 'MediaRouter');
+process.on('unhandledRejection', (e) => console.error('aviso:', e && e.message));
+if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox'); // AppImage não instala o helper de sandbox
+app.setName('VibeMusic Hub');
+if (process.platform === 'linux') app.setDesktopName('vibemusic-hub.desktop');
+
+const SIDEBAR_W = 260, SIDEBAR_RAIL = 84, RAIL_BREAKPOINT = 1040;
+let win, shellView, activeId = null;
+const views = new Map();          // 'serviceId:contaIndex' -> WebContentsView
+let state = null;                 // preferências salvas
+let layout = { sidebar: SIDEBAR_W, player: 0 };
+let sleepTimer = null;
+
+// ---------- preferências ----------
+const stateFile = () => path.join(app.getPath('userData'), 'vibemusic-state.json');
+function loadState() {
+  const def = { installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 } };
+  try { return Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8'))); } catch { return def; }
+}
+function saveState() { try { fs.writeFileSync(stateFile(), JSON.stringify(state, null, 1)); } catch {} }
+
+// ---------- Widevine (castlabs) ----------
+// O componente é baixado na primeira abertura. Não trava a janela: só espera antes de carregar um serviço.
+const wvReady = (async () => {
+  try {
+    const { components } = require('electron');
+    if (components && components.whenReady) await Promise.race([components.whenReady(), new Promise(r => setTimeout(r, 40000))]);
+  } catch (e) { console.error('Widevine indisponível:', e && e.message); }
+})();
+
+// ---------- visões dos serviços ----------
+const CHROME_UA = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+const accounts = id => state.accounts[id] || ['Pessoal'];
+const keyOf = (id, i) => `${id}:${i}`;
+const partitionOf = (id, i) => `persist:vmh-${id}-${i}`;
+
+function ensureView(id, acc) {
+  const key = keyOf(id, acc);
+  if (views.has(key)) return views.get(key);
+  const svc = SERVICES.find(s => s.id === id);
+  const v = new WebContentsView({ webPreferences: { partition: partitionOf(id, acc), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  v.webContents.setUserAgent(CHROME_UA());
+  // Links externos abrem no navegador do sistema; logins (OAuth) abrem numa janela própria.
+  v.webContents.setWindowOpenHandler(({ url }) => {
+    const u = new URL(url);
+    const host = u.hostname;
+    const oauth = /(accounts\.google\.com|facebook\.com|appleid\.apple\.com|login\.|auth\.|id\.|accounts\.)/.test(host);
+    if (oauth) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, parent: win } };
+    shell.openExternal(url); return { action: 'deny' };
+  });
+  v.webContents.on('page-title-updated', () => notifyShell());
+  v.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && (input.control || input.meta) && String(input.key).toLowerCase() === 'k') {
+      e.preventDefault(); showShell(); shellView.webContents.send('palette');
+    }
+  });
+  v.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && code !== -3) win.webContents.send('load-error', { id, desc }); });
+  wvReady.then(() => { if (!v.webContents.isDestroyed()) v.webContents.loadURL(svc.url); });
+  views.set(key, v);
+  return v;
+}
+
+function currentBounds() {
+  const [w, h] = win.getContentSize();
+  const side = w <= 760 ? 0 : (w <= RAIL_BREAKPOINT ? SIDEBAR_RAIL : SIDEBAR_W);
+  return { x: side, y: 0, width: Math.max(0, w - side), height: Math.max(0, h) };
+}
+function placeActive() {
+  if (!activeId || !win) return;
+  const v = views.get(activeId);
+  if (v) v.setBounds(currentBounds());
+}
+
+function showService(id) {
+  const acc = (state.accSel[id] || 0);
+  const key = keyOf(id, acc);
+  for (const [k, v] of views) if (k !== key && win.contentView.children.includes(v)) win.contentView.removeChildView(v);
+  const v = ensureView(id, acc);
+  if (!win.contentView.children.includes(v)) win.contentView.addChildView(v);
+  activeId = key; state.lastService = id; saveState();
+  placeActive();
+  // O shell fica por cima só na página inicial/catálogo/ajustes; no serviço, a barra lateral é o shell recortado.
+  win.contentView.removeChildView(shellView); win.contentView.addChildView(shellView);
+  setShellBounds('service');
+  sendLayout();
+}
+function showShell() {
+  if (activeId) { const v = views.get(activeId); if (v && win.contentView.children.includes(v)) win.contentView.removeChildView(v); }
+  activeId = null;
+  setShellBounds('full');
+  sendLayout();
+}
+function setShellBounds(mode) {
+  const [w, h] = win.getContentSize();
+  if (mode === 'full') shellView.setBounds({ x: 0, y: 0, width: w, height: h });
+  else {
+    const side = w <= 760 ? 0 : (w <= RAIL_BREAKPOINT ? SIDEBAR_RAIL : SIDEBAR_W);
+    // em tela estreita, a barra inferior (68px) fica por cima do serviço
+    if (w <= 760) shellView.setBounds({ x: 0, y: h - 76, width: w, height: 76 });
+    else shellView.setBounds({ x: 0, y: 0, width: side, height: h });
+    const v = views.get(activeId);
+    if (v) v.setBounds(w <= 760 ? { x: 0, y: 0, width: w, height: h - 76 } : currentBounds());
+  }
+}
+
+function hibernate(id) {
+  for (const [k, v] of [...views]) if (k.startsWith(id + ':')) {
+    if (win.contentView.children.includes(v)) win.contentView.removeChildView(v);
+    try { v.webContents.close(); } catch {}
+    views.delete(k);
+    if (activeId === k) activeId = null;
+  }
+}
+
+function playerCmd(js) { const v = views.get(activeId); if (v) v.webContents.executeJavaScript(js).catch(() => {}); }
+const PAUSE_ALL = `document.querySelectorAll('audio,video').forEach(m=>{try{m.pause()}catch(e){}})`;
+function pauseEverything() { for (const v of views.values()) v.webContents.executeJavaScript(PAUSE_ALL).catch(() => {}); }
+
+// ---------- janela ----------
+async function createWindow() {
+  win = new BrowserWindow({
+    width: state.bounds.width, height: state.bounds.height, minWidth: 360, minHeight: 560,
+    title: 'VibeMusic Hub', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    backgroundColor: '#0f1015', autoHideMenuBar: true, show: false
+  });
+  win.setMenuBarVisibility(false);
+  shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false } });
+  win.contentView.addChildView(shellView);
+  shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
+  shellView.webContents.on('did-finish-load', () => { sendLayout(); notifyShell(); });
+  const [w, h] = win.getContentSize(); shellView.setBounds({ x: 0, y: 0, width: w, height: h });
+  win.once('ready-to-show', () => win.show());
+  win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
+  win.on('close', saveState);
+  win.on('closed', () => { win = null; });
+  nativeTheme.themeSource = state.theme === 'system' ? 'system' : state.theme;
+}
+
+function sendLayout() {
+  if (!shellView || shellView.webContents.isDestroyed() || !win) return;
+  shellView.webContents.send('layout', { w: win.getContentSize()[0], h: win.getContentSize()[1], mode: activeId ? 'service' : 'full' });
+}
+function notifyShell() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  const active = {};
+  for (const [k, v] of views) { const [id] = k.split(':'); active[id] = { title: v.webContents.getTitle(), audible: v.webContents.isCurrentlyAudible() }; }
+  shellView.webContents.send('runtime', { active, activeId: activeId ? activeId.split(':')[0] : null });
+}
+
+// ---------- IPC ----------
+ipcMain.handle('init', () => ({ services: SERVICES, state, version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron }));
+ipcMain.handle('widevine', async () => {
+  try {
+    const { components } = require('electron');
+    if (!components || !components.whenReady) return { ok: false, msg: 'Este Electron não inclui o Widevine.' };
+    await components.whenReady();
+    return { ok: true, status: JSON.stringify(components.status ? components.status() : {}) };
+  } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
+});
+ipcMain.handle('save', (_e, patch) => {
+  Object.assign(state, patch);
+  if (patch.theme) nativeTheme.themeSource = patch.theme === 'system' ? 'system' : patch.theme;
+  saveState(); return true;
+});
+ipcMain.on('show-service', (_e, id) => showService(id));
+ipcMain.on('show-shell', () => showShell());
+ipcMain.on('hibernate', (_e, id) => { hibernate(id); notifyShell(); });
+ipcMain.on('remove-service', (_e, id) => { hibernate(id); notifyShell(); });
+ipcMain.on('account-changed', (_e, id) => { if (activeId && activeId.startsWith(id + ':')) showService(id); });
+ipcMain.on('shell-mode', (_e, mode) => { if (mode === 'service' && activeId) setShellBounds('service'); else if (mode === 'full') setShellBounds('full'); });
+ipcMain.on('media', (_e, cmd) => {
+  if (cmd === 'pause') pauseEverything();
+  else if (cmd === 'playpause') playerCmd(`(()=>{const m=[...document.querySelectorAll('audio,video')];if(!m.length)return;const p=m.find(x=>!x.paused);if(p)m.forEach(x=>x.pause());else m[0].play()})()`);
+});
+ipcMain.on('sleep', (_e, minutes) => {
+  if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+  if (minutes > 0) sleepTimer = setTimeout(() => { pauseEverything(); sleepTimer = null; shellView.webContents.send('sleep-done'); }, minutes * 60000);
+});
+ipcMain.on('open-external', (_e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+ipcMain.on('notify', (_e, t) => { if (state.flags.notif && !state.flags.dnd && Notification.isSupported()) new Notification({ title: t.title, body: t.body }).show(); });
+
+// auto-hibernação: serviços parados e fora de uso vão dormir
+setInterval(() => {
+  const mins = parseInt(state?.hibMin || '0', 10);
+  if (!mins) return;
+  for (const [k, v] of [...views]) {
+    if (k === activeId) { v.__idle = Date.now(); continue; }
+    if (v.webContents.isCurrentlyAudible()) { v.__idle = Date.now(); continue; }
+    if (!v.__idle) v.__idle = Date.now();
+    if (Date.now() - v.__idle > mins * 60000) { hibernate(k.split(':')[0]); notifyShell(); }
+  }
+  notifyShell();
+}, 15000);
+
+// ---------- ciclo de vida ----------
+const lock = app.requestSingleInstanceLock();
+if (!lock) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  const boot = async () => {
+    state = loadState();
+    if (process.env.VMH_SIZE) { const [w, h] = process.env.VMH_SIZE.split('x').map(Number); state.bounds = { width: w, height: h }; }
+    if (process.env.VMH_FRESH) { state.tourDone = !!process.env.VMH_TOURDONE; }
+    await createWindow();
+    if (process.env.VMH_SHOT) setTimeout(async () => { try { const img = await shellView.webContents.capturePage(); fs.writeFileSync(process.env.VMH_SHOT, img.toPNG()); } catch (e) { console.error(e); } app.quit(); }, 7000);
+    if (process.env.VMH_OPEN) setTimeout(() => { shellView.webContents.executeJavaScript(`go('svc:${process.env.VMH_OPEN}')`).catch(() => {}); }, 3500);
+  };
+  app.whenReady().then(boot);
+  app.on('window-all-closed', () => app.quit());
+}
