@@ -54,7 +54,18 @@
         "libxss1",
         "libnotify4"
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "tonysantquees95-code",
+        "repo": "vibemusic-hub"
+      }
+    ]
   },
-  "desktopName": "vibemusic-hub.desktop"
+  "desktopName": "vibemusic-hub.desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tonysantquees95-code/vibemusic-hub.git"
+  }
 }
