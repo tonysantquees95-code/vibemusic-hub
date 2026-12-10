@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      # O Electron do castlabs (com Widevine) não baixa sozinho no npm install
+      - run: node node_modules/electron/install.js
       - run: npx electron-builder --linux AppImage deb --publish never
       - name: Nomes simples
         run: |
