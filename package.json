@@ -1,7 +1,7 @@
 {
   "name": "vibemusic-hub",
   "productName": "VibeMusic Hub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Todos os seus streamings de música em um só lugar. Feito para Linux pela Vetorial Tech.",
   "main": "src/main.js",
   "author": "Vetorial Tech <vetorialtech.dev@gmail.com>",
@@ -41,8 +41,7 @@
       },
       "target": [
         "AppImage",
-        "deb",
-        "tar.gz"
+        "deb"
       ],
       "syncDesktopName": true
     },
@@ -61,7 +60,8 @@
         "owner": "tonysantquees95-code",
         "repo": "vibemusic-hub"
       }
-    ]
+    ],
+    "afterPack": "build/afterPack.js"
   },
   "desktopName": "vibemusic-hub.desktop",
   "repository": {
