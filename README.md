@@ -6,9 +6,16 @@ Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music, SoundCloud e Q
 
 ## Instalar (Linux)
 
-- **Linux Mint, Ubuntu, Debian:** baixe o `.deb` na página de *Releases* e dê dois cliques (ou `sudo apt install ./vibemusic-hub_0.1.1_amd64.deb`).
-- **Qualquer distro:** baixe o `.AppImage`, clique com o botão direito > Propriedades > Permissões > "Permitir executar", e abra.
-- **Portátil:** o `.tar.gz` roda sem instalar.
+**Jeito mais fácil:** abra o Terminal e cole:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/main/install.sh | sh
+```
+
+**Ou baixe pelo navegador:** [página de downloads](https://github.com/tonysantquees95-code/vibemusic-hub/releases/latest)
+
+- **Linux Mint, Ubuntu, Debian:** baixe `vibemusic-hub.deb` e dê dois cliques.
+- **Qualquer distro:** baixe `vibemusic-hub.AppImage`, permita executar (botão direito > Propriedades > Permissões) e abra.
 
 ## Rodar a partir do código
 

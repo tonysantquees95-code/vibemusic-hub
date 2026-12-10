@@ -1,0 +1,35 @@
+name: Gerar instaladores
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --linux AppImage deb --publish never
+      - name: Nomes simples
+        run: |
+          cd dist
+          cp "VibeMusic Hub-"*.AppImage vibemusic-hub.AppImage
+          cp vibemusic-hub_*_amd64.deb vibemusic-hub.deb
+          sha256sum vibemusic-hub.deb vibemusic-hub.AppImage > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: VibeMusic Hub ${{ github.ref_name }}
+          body: |
+            Linux Mint, Ubuntu e Debian: baixe **vibemusic-hub.deb** e dê dois cliques.
+            Outras distros: baixe **vibemusic-hub.AppImage**, permita executar e abra.
+            Na primeira abertura é preciso internet, para baixar o Widevine.
+          files: |
+            dist/vibemusic-hub.deb
+            dist/vibemusic-hub.AppImage
+            dist/latest-linux.yml
+            dist/SHA256SUMS.txt
