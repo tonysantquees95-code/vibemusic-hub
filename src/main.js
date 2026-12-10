@@ -64,7 +64,7 @@ function ensureView(id, acc) {
       e.preventDefault(); showShell(); shellView.webContents.send('palette');
     }
   });
-  v.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && code !== -3) win.webContents.send('load-error', { id, desc }); });
+  v.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && code !== -3 && shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send('load-error', { id, desc }); });
   wvReady.then(() => { if (!v.webContents.isDestroyed()) v.webContents.loadURL(svc.url); });
   views.set(key, v);
   return v;
@@ -139,7 +139,11 @@ async function createWindow() {
   shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
   shellView.webContents.on('did-finish-load', () => { sendLayout(); notifyShell(); });
   const [w, h] = win.getContentSize(); shellView.setBounds({ x: 0, y: 0, width: w, height: h });
-  win.once('ready-to-show', () => win.show());
+  // A janela não carrega página própria (tudo fica no shellView), então 'ready-to-show' nunca dispara.
+  // Mostra quando o shell termina de carregar, com uma garantia de 4s.
+  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); };
+  shellView.webContents.once('did-finish-load', reveal);
+  setTimeout(reveal, 4000);
   win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
   win.on('close', saveState);
   win.on('closed', () => { win = null; });
@@ -206,7 +210,7 @@ setInterval(() => {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
   const boot = async () => {
     state = loadState();
     if (process.env.VMH_SIZE) { const [w, h] = process.env.VMH_SIZE.split('x').map(Number); state.bounds = { width: w, height: h }; }
