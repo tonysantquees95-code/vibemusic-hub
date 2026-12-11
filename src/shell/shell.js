@@ -91,7 +91,8 @@ function manageView(id) {
  <div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} Abrir</button></div></div>
  <section class="set"><h2>Contas</h2>${acctOpts(s)}<span class="note">Cada conta tem login, histórico e playlists separados. Você entra pelo site oficial de ${s.name}; a senha nunca passa pelo VibeMusic Hub.</span></section>
  <section class="set"><h2>Memória</h2><div class="note">Feche o serviço para liberar memória. Ele abre de novo quando você tocar em Abrir.</div><div><button class="btn" data-hib="${s.id}" ${open ? '' : 'disabled'}>${IC.leaf} Hibernar agora</button></div></section>
- <section class="set"><h2>Remover</h2><div class="note">Tira ${s.name} da barra lateral. Os logins continuam guardados caso você adicione de novo.</div><div class="row">${confirm === s.id ? `<button class="btn warn" data-rm="${s.id}">${IC.trash} Confirmar remoção</button><button class="btn" data-cancel>Cancelar</button>` : `<button class="btn" data-ask="${s.id}">${IC.trash} Remover</button>`}</div></section></div>`;
+ <section class="set"><h2>Logins guardados</h2><div class="note">Apaga os logins de todas as contas de ${s.name} neste computador. Na próxima abertura o serviço pede login de novo.</div><div class="row">${confirm === 'apagar:' + s.id ? `<button class="btn warn" data-clear="${s.id}">${IC.trash} Confirmar: apagar logins</button><button class="btn" data-cancel>Cancelar</button>` : `<button class="btn" data-askclear="${s.id}">${IC.trash} Apagar logins</button>`}</div></section>
+ <section class="set"><h2>Remover</h2><div class="note">Tira ${s.name} da barra lateral. Os logins continuam guardados caso você adicione de novo (para apagar, use o botão acima).</div><div class="row">${confirm === s.id ? `<button class="btn warn" data-rm="${s.id}">${IC.trash} Confirmar remoção</button><button class="btn" data-cancel>Cancelar</button>` : `<button class="btn" data-ask="${s.id}">${IC.trash} Remover</button>`}</div></section></div>`;
 }
 function opts(name, list, cur, at) {
   return `<div class="seg" role="radiogroup" aria-label="${name}">${list.map(([v, l]) => `<button class="opt ${cur === v ? 'on' : ''}" role="radio" aria-checked="${cur === v}" data-${at}="${v}"><span class="dot">${IC.check}</span>${l}</button>`).join('')}</div>`;
@@ -206,6 +207,8 @@ document.addEventListener('click', e => {
   if (d.sl !== undefined) { sleepSel = +d.sl; sleepLeft = sleepSel * 60; window.vmh.sleep(sleepSel); drawOv(); return side(); }
   if (d.hib) { window.vmh.hibernate(d.hib); return; }
   if (d.ask) { confirm = d.ask; return main(); }
+  if (d.askclear) { confirm = 'apagar:' + d.askclear; return main(); }
+  if (d.clear) { const id = d.clear; confirm = null; window.vmh.clearSessions(id).then(() => main()); return; }
   if ('cancel' in d) { confirm = null; return main(); }
   if (d.rm) { const id = d.rm; st.installed = st.installed.filter(x => x !== id); window.vmh.removeService(id); persist(); confirm = null; return go('home'); }
   if (d.acc) { const p = d.acc.split(':'); st.accSel[p[0]] = +p[1]; persist(); window.vmh.accountChanged(p[0]); return main(); }

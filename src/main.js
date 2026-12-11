@@ -41,6 +41,13 @@ const wvReady = (async () => {
 // ---------- visões dos serviços ----------
 const CHROME_UA = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
 const accounts = id => state.accounts[id] || ['Pessoal'];
+// Hosts exatos que podem abrir janela de login dentro do app: os provedores
+// de login (Google, Facebook, Apple) e os hosts oficiais dos serviços.
+const HOSTS_DE_LOGIN = new Set([
+  'accounts.google.com', 'facebook.com', 'www.facebook.com', 'appleid.apple.com',
+  'accounts.spotify.com', 'login.tidal.com', 'www.amazon.com.br', 'amazon.com.br',
+  ...SERVICES.map(s => new URL(s.url).hostname)
+]);
 const keyOf = (id, i) => `${id}:${i}`;
 const partitionOf = (id, i) => `persist:vmh-${id}-${i}`;
 
@@ -52,10 +59,16 @@ function ensureView(id, acc) {
   v.webContents.setUserAgent(CHROME_UA());
   // Links externos abrem no navegador do sistema; logins (OAuth) abrem numa janela própria.
   v.webContents.setWindowOpenHandler(({ url }) => {
-    const u = new URL(url);
-    const host = u.hostname;
-    const oauth = /(accounts\.google\.com|facebook\.com|appleid\.apple\.com|login\.|auth\.|id\.|accounts\.)/.test(host);
-    if (oauth) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, parent: win } };
+    let u;
+    try { u = new URL(url); } catch { return { action: 'deny' }; }
+    if (u.protocol !== 'https:') return { action: 'deny' };
+    // Janela de login (OAuth) só para hosts EXATOS conhecidos: nada de regex
+    // frouxa, que casava facebook.com.evil.com ou login.<qualquer-coisa> e
+    // abria página de phishing sem barra de endereço. Host fora da lista
+    // abre no navegador do sistema, onde o endereço fica visível.
+    if (HOSTS_DE_LOGIN.has(u.hostname)) {
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } } };
+    }
     shell.openExternal(url); return { action: 'deny' };
   });
   v.webContents.on('page-title-updated', () => notifyShell());
@@ -180,6 +193,21 @@ ipcMain.on('show-service', (_e, id) => showService(id));
 ipcMain.on('show-shell', () => showShell());
 ipcMain.on('hibernate', (_e, id) => { hibernate(id); notifyShell(); });
 ipcMain.on('remove-service', (_e, id) => { hibernate(id); notifyShell(); });
+// Apaga os logins guardados de um serviço (todas as contas): fecha as visões
+// e limpa cookies/cache/armazenamento de cada sessão isolada. A conta continua
+// listada (remover da lista deslocaria os índices e misturaria sessões).
+ipcMain.handle('clear-sessions', async (_e, id) => {
+  if (!SERVICES.some(s => s.id === id)) return false;
+  hibernate(id);
+  const total = Math.max(accounts(id).length, 1);
+  for (let i = 0; i < total; i++) {
+    const ses = session.fromPartition(partitionOf(id, i));
+    await ses.clearStorageData();
+    await ses.clearCache();
+  }
+  notifyShell();
+  return true;
+});
 ipcMain.on('account-changed', (_e, id) => { if (activeId && activeId.startsWith(id + ':')) showService(id); });
 ipcMain.on('shell-mode', (_e, mode) => { if (mode === 'service' && activeId) setShellBounds('service'); else if (mode === 'full') setShellBounds('full'); });
 ipcMain.on('media', (_e, cmd) => {
