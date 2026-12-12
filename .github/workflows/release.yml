@@ -23,7 +23,7 @@ jobs:
           cp "VibeMusic Hub-"*.AppImage vibemusic-hub.AppImage
           cp vibemusic-hub_*_amd64.deb vibemusic-hub.deb
           sha256sum vibemusic-hub.deb vibemusic-hub.AppImage > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           name: VibeMusic Hub ${{ github.ref_name }}
           body: |
