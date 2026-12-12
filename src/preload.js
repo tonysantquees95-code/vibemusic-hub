@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('vmh', {
   showShell: () => ipcRenderer.send('show-shell'),
   hibernate: (id) => ipcRenderer.send('hibernate', id),
   removeService: (id) => ipcRenderer.send('remove-service', id),
+  clearSessions: (id) => ipcRenderer.invoke('clear-sessions', id),
   accountChanged: (id) => ipcRenderer.send('account-changed', id),
   media: (cmd) => ipcRenderer.send('media', cmd),
   sleep: (min) => ipcRenderer.send('sleep', min),

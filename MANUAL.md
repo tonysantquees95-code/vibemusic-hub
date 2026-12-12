@@ -19,6 +19,11 @@
 - Tocar áudio de verdade no Deezer e no Spotify (Widevine baixa na primeira abertura).
 - Login com Google e Facebook dentro do app (alguns sites bloqueiam navegador embutido; o login por e-mail e senha do próprio serviço deve funcionar).
 
+## Segurança (auditoria de 2026-12-11, lote 1)
+- `install.sh` baixa para pasta temporária privada (`mktemp -d`) e confere o SHA-256 do `.deb` contra o `SHA256SUMS.txt` da release antes do `sudo apt install`; se não conferir, não instala.
+- Janela de login (OAuth) só abre para hosts exatos de uma lista em `src/main.js` (`HOSTS_DE_LOGIN`) e só em `https:`; link de outro host abre no navegador do sistema (endereço visível) e esquema que não é https é recusado.
+- Em Gerenciar > Logins guardados dá para apagar os logins de um serviço (todas as contas). A conta continua listada de propósito: remover da lista deslocaria os índices das sessões isoladas.
+
 ## Próximos passos
 1. **Widget/mini-player:** música atual, pausar, avançar e voltar; ícone na bandeja do sistema; clicar abre o serviço que está tocando.
 2. **Mixer (equalizador)** com predefinições e modo personalizado. Atenção: o áudio protegido (Widevine) não passa pelo Web Audio do navegador, então o equalizador precisa agir no som do sistema (PipeWire/PulseAudio).
