@@ -2,15 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' vmh-media: blob:; script-src 'self'">
 <title>VibeMusic Hub</title>
 <link rel="stylesheet" href="shell.css">
 </head>
 <body class="bp-wide full">
 <div class="app">
- <aside class="side" aria-label="Serviços">
+ <aside class="side" aria-label="Serviços e biblioteca">
   <div class="brand"><div class="logo" id="logoSide"></div><div><b>VibeMusic Hub</b><small>por Vetorial Tech</small></div></div>
   <button class="nav" id="navHome"></button>
+  <button class="nav" id="navLocal"></button>
   <button class="nav" id="navQ"></button>
   <div class="sec">Meus serviços</div>
   <div class="list" id="svcList"></div>
@@ -22,7 +23,9 @@
  </aside>
  <main id="main"></main>
 </div>
+<section id="playerDock" class="player-dock hide" aria-label="Player local"></section>
 <div class="ov" id="ov"></div>
+<script src="../themes.js"></script>
 <script src="shell.js"></script>
 </body>
 </html>
