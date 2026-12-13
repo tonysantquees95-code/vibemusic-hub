@@ -1,0 +1,35 @@
+VibeMusic Hub
+Copyright 2026 Vetorial Tech
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Third-party components and trademarks
+-------------------------------------
+
+The Apache License 2.0 above applies to the original VibeMusic Hub code
+and documentation in this repository. It does not relicense third-party
+components, content, services, names, logos, or trademarks.
+
+Electron, Chromium, Node.js, castlabs Electron builds, Widevine, and other
+bundled or downloaded components remain subject to their own licenses and
+terms. In particular, Widevine is a proprietary Google component downloaded
+separately when required; it is not covered by this project's Apache-2.0
+license. Preserve the license and notice files supplied with those
+components when redistributing packaged builds.
+
+Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music,
+SoundCloud, Qobuz, Linux, Linux Mint, Ubuntu, Debian, Fedora, openSUSE,
+Arch Linux, Manjaro, and other product or distribution names are trademarks
+or registered trademarks of their respective owners. VibeMusic Hub is an
+independent Vetorial Tech project and is not affiliated with, sponsored by,
+or endorsed by those owners or by the streaming services it can open.

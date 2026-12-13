@@ -29,6 +29,7 @@ let view = 'home', ov = null, q = '', hl = 0, tour = 0, confirm = null;
 let sleepSel = 0, sleepLeft = 0, wv = { s: 'idle' }, upd = '';
 let lay = { w: 1180, mode: 'full' };
 let localFilter = 'all', localQ = '', currentLocalId = null, localQueue = [], miniMode = false, subtitleUrl = '';
+const THEME_API = window.VMH_THEMES;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const isOn = s => st.installed.includes(s.id);
@@ -47,11 +48,28 @@ function logoSvg(sz) {
 function vLogo(sz) {
   return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64" role="img" aria-label="Logo Vetorial Tech"><defs><linearGradient id="vtG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M6 8h14l12 30 12-30h14L39 57H25z" fill="url(#vtG)"/></svg>`;
 }
-function setTheme(v) {
-  st.theme = v;
+function applyTheme(v) {
+  const id = THEME_API.normalizeTheme(v);
   const r = document.documentElement;
-  v === 'system' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', v);
+  id === 'system' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', id);
+  return id;
+}
+function setTheme(v) {
+  st.theme = applyTheme(v);
   persist();
+}
+function themeCards() {
+  const cur = THEME_API.normalizeTheme(st.theme);
+  return `<div class="theme-grid" role="radiogroup" aria-label="Temas prontos">${THEME_API.THEMES.map(t => {
+    const c = t.colors, on = cur === t.id;
+    return `<button class="theme-card ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-theme="${t.id}" aria-label="Tema ${esc(t.name)}">
+      <span class="theme-preview" aria-hidden="true" style="background:${c.bg};border-color:${c.line}">
+        <span class="tp-side" style="background:${c.surface}"><i class="tp-dot" style="background:${c.accent}"></i><i style="background:${c.mute}"></i><i style="background:${c.surface2}"></i></span>
+        <span class="tp-main" style="background:${c.surface}"><i style="background:${c.ink};width:72%"></i><i style="background:${c.mute};width:92%"></i><i style="background:${c.accent};width:44%"></i><i style="background:${c.accent2};width:58%"></i></span>
+      </span>
+      <span class="theme-meta"><span class="grow"><b>${esc(t.name)}</b><span>${esc(t.description)}</span></span><span class="theme-check">${IC.check}</span></span>
+    </button>`;
+  }).join('')}</div>`;
 }
 
 /* ---------- barra lateral ---------- */
@@ -116,7 +134,7 @@ function wvUI() {
 }
 function setView() {
   return `<div class="wrap"><h1>Ajustes</h1>
- <section class="set"><h2>Aparência</h2>${opts('Tema', [['system', 'Sistema'], ['dark', 'Escuro'], ['light', 'Claro']], st.theme, 'theme')}</section>
+ <section class="set"><h2>Aparência</h2><div class="note">Escolha um tema pronto. A prévia mostra fundo, superfícies e acentos; a troca vale na hora para biblioteca, player e ajustes, e fica salva neste computador.</div>${themeCards()}</section>
  <section class="set"><h2>Economia de memória</h2><div class="note">Serviços fora de uso e sem tocar são fechados sozinhos e voltam quando você abrir. Ajuda em computadores mais simples.</div>${opts('Hibernar após', [['0', 'Nunca'], ['15', '15 min'], ['30', '30 min'], ['60', '1 hora']], String(st.hibMin), 'hmin')}</section>
  <section class="set"><h2>Áudio protegido (Widevine)</h2><div class="note">Necessário para tocar Spotify, Deezer e Tidal no Linux.</div>${wvUI()}</section>
  <section class="set"><h2>Teclas de mídia</h2><div class="note">Play, pausa e próxima faixa do teclado e da central do Linux funcionam sozinhos (MPRIS), com o serviço que estiver tocando.</div></section>
@@ -142,7 +160,7 @@ function qItems() {
     ...S.filter(isOn).map(s => ({ l: 'Abrir ' + s.name, go: 'svc:' + s.id, s })),
     ...S.filter(s => !isOn(s)).map(s => ({ l: 'Adicionar ' + s.name, inst: s.id, s })),
     { l: 'Início', go: 'home' }, { l: 'Meus arquivos', go: 'local' }, ...(st.local?.items || []).slice(0, 200).map(i => ({ l: 'Tocar ' + i.title, local: i.id })), { l: 'Ajustes', go: 'set' }, { l: 'Timer para dormir', ov: 'sl' }, { l: 'Pausar tudo', media: 'pause' },
-    { l: 'Tema escuro', theme: 'dark' }, { l: 'Tema claro', theme: 'light' }
+    ...THEME_API.THEMES.map(t => ({ l: 'Tema ' + t.name, theme: t.id }))
   ];
   return it.filter(x => x.l.toLowerCase().includes(t));
 }
@@ -442,7 +460,7 @@ document.addEventListener('drop', async e => {
   localQueue = st.local.queue || [];
   renderDock();
   if (info.pendingOpen?.length) { addLocalItems(info.pendingOpen); view = 'local'; }
-  if (st.theme && st.theme !== 'system') document.documentElement.setAttribute('data-theme', st.theme);
+  st.theme = applyTheme(st.theme);
   $('logoSide').innerHTML = logoSvg(38);
   draw();
   if (!st.tourDone) { tour = 0; ovOpen('tour'); }

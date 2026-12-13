@@ -6,11 +6,11 @@
   "main": "src/main.js",
   "author": "Vetorial Tech <vetorialtech.dev@gmail.com>",
   "homepage": "https://vetorial.tech",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "start": "electron --no-sandbox .",
     "test": "node --test test/*.test.js",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/shell/shell.js && npm test",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/themes.js && node --check src/shell/shell.js && npm test",
     "dist": "electron-builder --linux AppImage deb rpm --publish never",
     "dist:appimage": "electron-builder --linux AppImage --publish never",
     "dist:deb": "electron-builder --linux deb --publish never",
@@ -32,7 +32,9 @@
       "package.json",
       "README.md",
       "FAQ.md",
-      "PRIVACY.md"
+      "PRIVACY.md",
+      "LICENSE",
+      "NOTICE"
     ],
     "linux": {
       "category": "AudioVideo",

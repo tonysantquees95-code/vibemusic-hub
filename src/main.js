@@ -10,6 +10,7 @@ const SERVICES = require('./services');
 const { detectLinux } = require('./linux');
 const { scanPaths, describeFile, kindOf, isSubtitle, srtToVtt } = require('./local-media');
 const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDownload } = require('./update');
+const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -48,6 +49,7 @@ function loadState() {
   const def = { installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
   try {
     const loaded = Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8')));
+    loaded.theme = normalizeTheme(loaded.theme);
     loaded.local = Object.assign(def.local, loaded.local || {});
     for (const item of loaded.local.items || []) if (item && item.path && kindOf(item.path)) approvedMedia.add(path.resolve(item.path));
     return loaded;
@@ -198,7 +200,7 @@ async function createWindow() {
   win = new BrowserWindow({
     width: state.bounds.width, height: state.bounds.height, minWidth: 360, minHeight: 560,
     title: 'VibeMusic Hub', icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    backgroundColor: '#0f1015', autoHideMenuBar: true, show: false
+    backgroundColor: themeById(state.theme).colors.bg, autoHideMenuBar: true, show: false
   });
   win.setMenuBarVisibility(false);
   shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
@@ -214,7 +216,7 @@ async function createWindow() {
   win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
   win.on('close', saveState);
   win.on('closed', () => { win = null; });
-  nativeTheme.themeSource = state.theme === 'system' ? 'system' : state.theme;
+  nativeTheme.themeSource = nativeThemeSource(state.theme);
 }
 
 function sendLayout() {
@@ -261,8 +263,9 @@ ipcMain.handle('save', (_e, patch) => {
     clean.local.items = (clean.local.items || []).filter(i => i && i.path && kindOf(i.path)).slice(0, 5000);
     for (const item of clean.local.items) approvedMedia.add(path.resolve(item.path));
   }
+  if (Object.prototype.hasOwnProperty.call(clean, 'theme')) clean.theme = normalizeTheme(clean.theme);
   Object.assign(state, clean); patch = clean;
-  if (patch.theme) nativeTheme.themeSource = patch.theme === 'system' ? 'system' : patch.theme;
+  if (patch.theme) { nativeTheme.themeSource = nativeThemeSource(patch.theme); if (win && !win.isDestroyed()) win.setBackgroundColor(themeById(patch.theme).colors.bg); }
   saveState(); return true;
 });
 ipcMain.on('show-service', (_e, id) => showService(id));
@@ -388,10 +391,13 @@ else {
     state = loadState();
     if (process.env.VMH_SIZE) { const [w, h] = process.env.VMH_SIZE.split('x').map(Number); state.bounds = { width: w, height: h }; }
     if (process.env.VMH_FRESH) { state.tourDone = !!process.env.VMH_TOURDONE; }
+    if (process.env.VMH_THEME) state.theme = normalizeTheme(process.env.VMH_THEME);
     registerMediaProtocol();
     await createWindow();
     createTray();
-    if (process.env.VMH_SHOT) setTimeout(async () => { try { const img = await shellView.webContents.capturePage(); fs.writeFileSync(process.env.VMH_SHOT, img.toPNG()); } catch (e) { console.error(e); } app.quit(); }, 7000);
+    if (process.env.VMH_VIEW) setTimeout(() => { shellView.webContents.executeJavaScript(`go(${JSON.stringify(process.env.VMH_VIEW)})`).catch(() => {}); }, 2500);
+    if (process.env.VMH_PLAY_FIRST) setTimeout(() => { shellView.webContents.executeJavaScript(`(() => { const i = (st.local.items || [])[0]; if (i) playLocal(i.id); })()`).catch(() => {}); }, 3200);
+    if (process.env.VMH_SHOT) setTimeout(async () => { try { const img = await shellView.webContents.capturePage(); fs.writeFileSync(process.env.VMH_SHOT, img.toPNG()); } catch (e) { console.error(e); } app.quit(); }, Number(process.env.VMH_SHOT_DELAY || 7000));
     if (process.env.VMH_OPEN) setTimeout(() => { shellView.webContents.executeJavaScript(`go('svc:${process.env.VMH_OPEN}')`).catch(() => {}); }, 3500);
   };
   app.whenReady().then(boot);

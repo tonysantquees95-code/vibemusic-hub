@@ -5,7 +5,8 @@
 - `src/linux.js`: detecção de distro/família, desktop, Wayland/X11, arquitetura, gerenciador e ajustes recomendados.
 - `src/local-media.js`: varredura limitada de pastas, formatos, metadados ID3/FLAC, legendas e fila.
 - `src/update.js`: comparação de versões, escolha de pacote por família e SHA-256.
-- `src/shell/`: barra lateral, início, catálogo, biblioteca/player local, ajustes/diagnóstico, guia e Ctrl+K.
+- `src/themes.js`: registro compartilhado dos temas Sistema/Escuro/Claro/Vetorial/Cinnamon Mint/Órbita/Mayvis/Forja/Gelo/Contraste, migração de valores antigos e mapeamento para `nativeTheme`.
+- `src/shell/`: barra lateral, início, catálogo, biblioteca/player local, ajustes/diagnóstico, seletor visual de temas, guia e Ctrl+K.
 - `src/services.js`: catálogo dos oito players oficiais.
 - `test/`: testes de detecção Linux, mídia local e atualização.
 
@@ -20,7 +21,7 @@
 ## Compatibilidade Linux
 - Detecção por `/etc/os-release`, variáveis XDG, arquitetura e presença do gerenciador.
 - Pacotes x86_64: `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/openSUSE) e AppImage (Arch e outras).
-- Ajustes: Wayland/X11, bandeja conforme desktop, tema do sistema, escala informada, MPRIS/teclas de mídia e pacote recomendado.
+- Ajustes: Wayland/X11, bandeja conforme desktop, temas prontos com prévia e persistência local, `nativeTheme` coerente (Sistema/claro/escuro), escala informada, MPRIS/teclas de mídia e pacote recomendado.
 - ARM64/Flatpak: roadmap, sem promessa até build e matriz reais. Ver `docs/flatpak-roadmap.md`.
 
 ## Release
@@ -33,10 +34,15 @@
 - Instalação limpa `.deb` no Mint, `.rpm` em Fedora/openSUSE e AppImage em Arch/outra distro.
 - Login/reprodução reais dos oito serviços com contas de Toni/testadores.
 - Arquivos locais reais variados, incluindo MKV com codecs diferentes.
-- Decisão de licença e publicação do `LICENSE` correspondente.
 
 ## Segurança
 - Shell com `contextIsolation`, sandbox e sem Node; serviços em sessões isoladas e sandbox.
 - OAuth somente para hosts exatos HTTPS; demais links abrem no navegador do sistema.
 - Instalador e atualização conferem SHA-256 antes de instalar/abrir.
 - Biblioteca local sem upload; varredura ignora ocultos, limita profundidade/quantidade e valida extensão/caminho.
+
+## Licença
+- Toni escolheu Apache-2.0 em 2026-12-13 para o código original do VibeMusic Hub.
+- `LICENSE` contém o texto completo da Apache License 2.0; `NOTICE` registra copyright, componentes de terceiros, Widevine e marcas/serviços sem afiliação.
+- `package.json`/`package-lock.json` usam `Apache-2.0`; LICENSE e NOTICE entram nos pacotes.
+- Não há dependências npm de runtime. As dependências de build do lockfile usam licenças permissivas (principalmente MIT/ISC/BSD/Apache-2.0/BlueOak/0BSD/CC0/Python-2.0 e alternativas WTFPL); Electron/Chromium/Widevine mantêm termos próprios.

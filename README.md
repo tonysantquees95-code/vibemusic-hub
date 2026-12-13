@@ -4,7 +4,7 @@
 
 Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music, SoundCloud e Qobuz abrem dentro do app, cada um com login e sessão separados — inclusive várias contas do mesmo serviço. Na mesma janela, a biblioteca local toca músicas e vídeos do PC, com fila, playlists, favoritos, recentes, busca, legendas `.srt/.vtt`, miniplayer/PiP e retomada de onde parou.
 
-> Projeto independente, sem afiliação com os serviços citados. Ele não fornece catálogo, assinatura, download de conteúdo nem Premium. A licença de distribuição ainda está em decisão; não chame esta versão de open source até o arquivo `LICENSE` ser publicado.
+> Projeto independente, sem afiliação com os serviços citados. Ele não fornece catálogo, assinatura, download de conteúdo nem Premium. O código original do VibeMusic Hub é open source sob a [Apache License 2.0](LICENSE); veja também o [NOTICE](NOTICE) sobre componentes e marcas de terceiros.
 
 
 ## Instalar no Linux
@@ -51,7 +51,8 @@ Para apagar sessões antes, use **Gerenciar > Logins guardados** em cada serviç
 
 - Cada serviço abre o **player oficial**; o app nunca vê sua senha.
 - Sessões isoladas por serviço e conta; hibernação, pausar tudo e timer para dormir.
-- Ctrl+K encontra serviços, ações e arquivos locais.
+- Ctrl+K encontra serviços, ações, arquivos locais e temas.
+- Temas prontos em **Ajustes > Aparência**, com prévia visual: Sistema, Escuro, Claro, Vetorial, Cinnamon Mint, Órbita, Mayvis, Forja, Gelo e Contraste.
 - Teclas de mídia/MPRIS pelo Chromium; tocar arquivo local pausa os streamings e, quando um streaming volta a tocar, o arquivo local pausa.
 - Widevine via Electron castlabs é baixado na primeira abertura; por isso ela precisa de internet.
 
@@ -73,3 +74,7 @@ npm run dist
 ## Ajuda
 
 Veja [FAQ.md](FAQ.md), [PRIVACY.md](PRIVACY.md) e [MANUAL.md](MANUAL.md). Bugs: abra uma Issue com distro/versão, pacote, serviço/arquivo, passos e diagnóstico de **Ajustes > Este Linux** — nunca envie senha ou cookies.
+
+## Licença
+
+O código original do VibeMusic Hub é licenciado sob a [Apache License 2.0](LICENSE). Componentes de terceiros, o Widevine baixado separadamente, os serviços de streaming e suas marcas continuam sujeitos às licenças e termos dos respectivos titulares; veja [NOTICE](NOTICE). A licença não concede direitos sobre marcas nem sugere afiliação, patrocínio ou endosso dos serviços citados.

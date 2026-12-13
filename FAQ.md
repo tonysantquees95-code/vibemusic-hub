@@ -39,7 +39,10 @@ Em **Ajustes > Atualização**, verifique e baixe a atualização. O app escolhe
 Use o gerenciador da distro (`apt remove`, `dnf remove` ou `zypper remove vibemusic-hub`) ou apague o AppImage/atalho em `~/.local`. Para apagar logins, use **Gerenciar > Logins guardados** antes.
 
 ## É open source?
-A licença ainda está em decisão. Enquanto não houver `LICENSE` publicado, não trate o projeto como open source.
+Sim. O código original do VibeMusic Hub é licenciado sob a Apache License 2.0, publicada no arquivo `LICENSE` do repositório. Componentes de terceiros, o Widevine baixado separadamente e as marcas/serviços de streaming continuam sob as licenças e termos dos respectivos titulares; veja o `NOTICE`. Isso não significa afiliação com os serviços.
+
+## Quais temas prontos existem?
+Em **Ajustes > Aparência** há prévia visual de Sistema, Escuro, Claro, Vetorial, Cinnamon Mint, Órbita, Mayvis, Forja, Gelo e Contraste. Também dá para trocar pelo Ctrl+K. A escolha fica salva só neste computador; quem já usava Sistema, Escuro ou Claro mantém a preferência.
 
 ## Como peço ajuda?
 Abra uma Issue com distro/versão, pacote, desktop/Wayland ou X11, serviço/arquivo, passos e diagnóstico copiado de **Ajustes > Este Linux**. Nunca envie senha, cookies ou dados pessoais.
