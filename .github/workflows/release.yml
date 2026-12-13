@@ -1,3 +1,4 @@
+---
 name: Gerar instaladores
 on:
   push:
@@ -13,25 +14,38 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      # O Electron do castlabs (com Widevine) não baixa sozinho no npm install
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: npm ci --no-audit --no-fund
       - run: node node_modules/electron/install.js
-      - run: npx electron-builder --linux AppImage deb --publish never
-      - name: Nomes simples
+      - run: npm run check
+      - run: npx electron-builder --linux AppImage deb rpm --publish never
+      - name: Nomes simples, latest-linux.yml e checksums
         run: |
           cd dist
-          cp "VibeMusic Hub-"*.AppImage vibemusic-hub.AppImage
-          cp vibemusic-hub_*_amd64.deb vibemusic-hub.deb
-          sha256sum vibemusic-hub.deb vibemusic-hub.AppImage > SHA256SUMS.txt
+          cp vibemusic-hub-*-x64.AppImage vibemusic-hub.AppImage
+          cp vibemusic-hub-*-amd64.deb vibemusic-hub.deb 2>/dev/null || cp vibemusic-hub-*-x64.deb vibemusic-hub.deb
+          cp vibemusic-hub-*-x86_64.rpm vibemusic-hub.rpm 2>/dev/null || cp vibemusic-hub-*-x64.rpm vibemusic-hub.rpm
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('latest-linux.yml')
+          if p.exists():
+              s = p.read_text()
+              s = re.sub(r'vibemusic-hub-[^ \n]+\.AppImage', 'vibemusic-hub.AppImage', s)
+              s = re.sub(r'vibemusic-hub-[^ \n]+\.deb', 'vibemusic-hub.deb', s)
+              s = re.sub(r'vibemusic-hub-[^ \n]+\.rpm', 'vibemusic-hub.rpm', s)
+              p.write_text(s)
+          PY
+          sha256sum vibemusic-hub.deb vibemusic-hub.rpm vibemusic-hub.AppImage > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat latest-linux.yml
       - uses: softprops/action-gh-release@v2
         with:
           name: VibeMusic Hub ${{ github.ref_name }}
-          body: |
-            Linux Mint, Ubuntu e Debian: baixe **vibemusic-hub.deb** e dê dois cliques.
-            Outras distros: baixe **vibemusic-hub.AppImage**, permita executar e abra.
-            Na primeira abertura é preciso internet, para baixar o Widevine.
+          body_path: docs/release-notes-0.2.0.md
           files: |
             dist/vibemusic-hub.deb
+            dist/vibemusic-hub.rpm
             dist/vibemusic-hub.AppImage
             dist/latest-linux.yml
             dist/SHA256SUMS.txt
