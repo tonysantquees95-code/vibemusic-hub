@@ -1,31 +1,42 @@
 # Manual do VibeMusic Hub (Vetorial Tech)
 
 ## Estrutura
-- `src/main.js`: janela, sessões isoladas por serviço e conta (`persist:vmh-<serviço>-<conta>`), hibernação, timer para dormir, Widevine.
-- `src/shell/`: a casca (barra lateral, Início, catálogo, Ajustes, guia, busca Ctrl+K).
-- `src/services.js`: catálogo de serviços (nome, cor, endereço oficial).
-- `build/icon.*`: logo do app.
+- `src/main.js`: janela, sessões isoladas, Widevine, bandeja, diálogos, protocolo seguro de mídia local e atualização verificada.
+- `src/linux.js`: detecção de distro/família, desktop, Wayland/X11, arquitetura, gerenciador e ajustes recomendados.
+- `src/local-media.js`: varredura limitada de pastas, formatos, metadados ID3/FLAC, legendas e fila.
+- `src/update.js`: comparação de versões, escolha de pacote por família e SHA-256.
+- `src/shell/`: barra lateral, início, catálogo, biblioteca/player local, ajustes/diagnóstico, guia e Ctrl+K.
+- `src/services.js`: catálogo dos oito players oficiais.
+- `test/`: testes de detecção Linux, mídia local e atualização.
 
-## Regras da suíte aplicadas
-- Opções de escolha mostram claramente qual está selecionada, com espaço entre elas.
-- Telinhas seguem o visual do app, não o do sistema.
-- Barra lateral no desktop, barra de ícones em tela média e barra inferior em tela estreita.
+## Player local
+- Arquivos/pastas por diálogo, arrastar e soltar ou associação do sistema.
+- Biblioteca, busca, favoritos, recentes, fila, playlists, shuffle/repeat, velocidade, volume, resume, fullscreen, PiP e miniplayer sempre no topo.
+- Legendas externas `.srt/.vtt` com o mesmo nome do vídeo.
+- Metadados/capas ID3 e FLAC; demais formatos usam nome do arquivo.
+- O renderer não recebe caminho livre: o main emite token temporário `vmh-media://` só para arquivo aprovado pelo usuário.
+- Tocar local pausa streamings; streaming audível pausa o local. Timer pausa ambos.
 
-## Testado
-- Abre e carrega a casca; layouts largo, médio e estreito; busca; troca de serviço (lógica da interface, com navegador de teste).
-- Pacotes `.deb`, `.AppImage` e `.tar.gz` gerados.
+## Compatibilidade Linux
+- Detecção por `/etc/os-release`, variáveis XDG, arquitetura e presença do gerenciador.
+- Pacotes x86_64: `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/openSUSE) e AppImage (Arch e outras).
+- Ajustes: Wayland/X11, bandeja conforme desktop, tema do sistema, escala informada, MPRIS/teclas de mídia e pacote recomendado.
+- ARM64/Flatpak: roadmap, sem promessa até build e matriz reais. Ver `docs/flatpak-roadmap.md`.
 
-## Ainda não testado (precisa do computador do Toni)
-- Tocar áudio de verdade no Deezer e no Spotify (Widevine baixa na primeira abertura).
-- Login com Google e Facebook dentro do app (alguns sites bloqueiam navegador embutido; o login por e-mail e senha do próprio serviço deve funcionar).
+## Release
+- Versão candidata: `0.2.0`; tag futura `v0.2.0` somente após aprovação.
+- Assets simples esperados: `vibemusic-hub.deb`, `vibemusic-hub.rpm`, `vibemusic-hub.AppImage`, `latest-linux.yml`, `SHA256SUMS.txt`.
+- O workflow reescreve `latest-linux.yml` para os nomes simples publicados e gera checksums de todos os pacotes.
+- Atualização interna consulta a release mais nova, escolhe pacote pela família, baixa de host GitHub confiável e só abre após SHA-256 conferir.
 
-## Segurança (auditoria de 2026-12-11, lote 1)
-- `install.sh` baixa para pasta temporária privada (`mktemp -d`) e confere o SHA-256 do `.deb` contra o `SHA256SUMS.txt` da release antes do `sudo apt install`; se não conferir, não instala.
-- Janela de login (OAuth) só abre para hosts exatos de uma lista em `src/main.js` (`HOSTS_DE_LOGIN`) e só em `https:`; link de outro host abre no navegador do sistema (endereço visível) e esquema que não é https é recusado.
-- Em Gerenciar > Logins guardados dá para apagar os logins de um serviço (todas as contas). A conta continua listada de propósito: remover da lista deslocaria os índices das sessões isoladas.
+## Validação necessária antes de anunciar
+- Instalação limpa `.deb` no Mint, `.rpm` em Fedora/openSUSE e AppImage em Arch/outra distro.
+- Login/reprodução reais dos oito serviços com contas de Toni/testadores.
+- Arquivos locais reais variados, incluindo MKV com codecs diferentes.
+- Decisão de licença e publicação do `LICENSE` correspondente.
 
-## Próximos passos
-1. **Widget/mini-player:** música atual, pausar, avançar e voltar; ícone na bandeja do sistema; clicar abre o serviço que está tocando.
-2. **Mixer (equalizador)** com predefinições e modo personalizado. Atenção: o áudio protegido (Widevine) não passa pelo Web Audio do navegador, então o equalizador precisa agir no som do sistema (PipeWire/PulseAudio).
-3. Atualização por dentro do app (verificar, barra de download, tocar para instalar), ligada ao Painel Dev.
-4. Listar no Painel Dev e nos links de download do site.
+## Segurança
+- Shell com `contextIsolation`, sandbox e sem Node; serviços em sessões isoladas e sandbox.
+- OAuth somente para hosts exatos HTTPS; demais links abrem no navegador do sistema.
+- Instalador e atualização conferem SHA-256 antes de instalar/abrir.
+- Biblioteca local sem upload; varredura ignora ocultos, limita profundidade/quantidade e valida extensão/caminho.

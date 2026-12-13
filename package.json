@@ -1,15 +1,20 @@
 {
   "name": "vibemusic-hub",
   "productName": "VibeMusic Hub",
-  "version": "0.1.2",
-  "description": "Todos os seus streamings de música em um só lugar. Feito para Linux pela Vetorial Tech.",
+  "version": "0.2.0",
+  "description": "Streamings oficiais e arquivos locais de música/vídeo em um só lugar. Feito para Linux pela Vetorial Tech.",
   "main": "src/main.js",
   "author": "Vetorial Tech <vetorialtech.dev@gmail.com>",
   "homepage": "https://vetorial.tech",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron --no-sandbox .",
-    "dist": "electron-builder --linux AppImage deb tar.gz"
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/shell/shell.js && npm test",
+    "dist": "electron-builder --linux AppImage deb rpm --publish never",
+    "dist:appimage": "electron-builder --linux AppImage --publish never",
+    "dist:deb": "electron-builder --linux deb --publish never",
+    "dist:rpm": "electron-builder --linux rpm --publish never"
   },
   "devDependencies": {
     "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
@@ -24,26 +29,32 @@
     "files": [
       "src/**/*",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "README.md",
+      "FAQ.md",
+      "PRIVACY.md"
     ],
     "linux": {
       "category": "AudioVideo",
       "icon": "build/icon.png",
       "maintainer": "Vetorial Tech <vetorialtech.dev@gmail.com>",
-      "synopsis": "Todos os seus streamings de música em um só lugar",
+      "synopsis": "Streamings e arquivos locais de música/vídeo em um só lugar",
       "desktop": {
         "entry": {
           "Name": "VibeMusic Hub",
-          "Comment": "Deezer, Spotify e outros streamings em um só app",
+          "Comment": "Streamings oficiais e arquivos locais em um só app",
           "Categories": "AudioVideo;Audio;Player;Music;",
-          "StartupWMClass": "vibemusic-hub"
+          "StartupWMClass": "vibemusic-hub",
+          "MimeType": "audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/wav;audio/mp4;video/mp4;video/webm;video/ogg;video/quicktime;video/x-matroska;"
         }
       },
       "target": [
         "AppImage",
-        "deb"
+        "deb",
+        "rpm"
       ],
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "artifactName": "vibemusic-hub-${version}-${arch}.${ext}"
     },
     "deb": {
       "depends": [
@@ -52,7 +63,8 @@
         "libasound2 | libasound2t64",
         "libxss1",
         "libnotify4"
-      ]
+      ],
+      "artifactName": "vibemusic-hub-${version}-${arch}.deb"
     },
     "publish": [
       {
@@ -61,7 +73,43 @@
         "repo": "vibemusic-hub"
       }
     ],
-    "afterPack": "build/afterPack.js"
+    "afterPack": "build/afterPack.js",
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "m4a",
+          "aac",
+          "ogg",
+          "oga",
+          "opus",
+          "flac",
+          "wav",
+          "mp4",
+          "m4v",
+          "webm",
+          "ogv",
+          "mov",
+          "mkv"
+        ],
+        "name": "Música ou vídeo",
+        "role": "Viewer",
+        "mimeType": "audio/*"
+      }
+    ],
+    "rpm": {
+      "artifactName": "vibemusic-hub-${version}-${arch}.rpm",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libXScrnSaver",
+        "libnotify"
+      ]
+    },
+    "appImage": {
+      "artifactName": "vibemusic-hub-${version}-${arch}.AppImage"
+    }
   },
   "desktopName": "vibemusic-hub.desktop",
   "repository": {

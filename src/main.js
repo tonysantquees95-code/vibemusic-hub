@@ -1,10 +1,17 @@
 'use strict';
 // VibeMusic Hub, por Vetorial Tech.
 // Electron da castlabs (necessário para o Widevine tocar Spotify, Deezer e Tidal no Linux).
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Notification, nativeTheme } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Notification, nativeTheme, dialog, Tray, Menu, protocol, net, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
 const SERVICES = require('./services');
+const { detectLinux } = require('./linux');
+const { scanPaths, describeFile, kindOf, isSubtitle, srtToVtt } = require('./local-media');
+const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDownload } = require('./update');
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 // Teclas de mídia e controle pelo sistema (MPRIS) vêm do próprio Chromium.
 app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
@@ -14,18 +21,37 @@ if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox'); // AppImag
 app.setName('VibeMusic Hub');
 if (process.platform === 'linux') app.setDesktopName('vibemusic-hub.desktop');
 
+const LINUX = (() => {
+  let osReleaseText = '';
+  try { osReleaseText = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
+  return detectLinux({ osReleaseText, env: process.env, arch: process.arch, exists: p => fs.existsSync(p) });
+})();
+if (LINUX.sessionType === 'wayland') {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations,HardwareMediaKeyHandling,MediaSessionService');
+}
+
 const SIDEBAR_W = 260, SIDEBAR_RAIL = 84, RAIL_BREAKPOINT = 1040;
 let win, shellView, activeId = null;
 const views = new Map();          // 'serviceId:contaIndex' -> WebContentsView
 let state = null;                 // preferências salvas
 let layout = { sidebar: SIDEBAR_W, player: 0 };
 let sleepTimer = null;
+let tray = null;
+const mediaTokens = new Map();
+const approvedMedia = new Set();
+let pendingOpenPaths = process.argv.slice(1).filter(p => kindOf(p));
 
 // ---------- preferências ----------
 const stateFile = () => path.join(app.getPath('userData'), 'vibemusic-state.json');
 function loadState() {
-  const def = { installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 } };
-  try { return Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8'))); } catch { return def; }
+  const def = { installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
+  try {
+    const loaded = Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8')));
+    loaded.local = Object.assign(def.local, loaded.local || {});
+    for (const item of loaded.local.items || []) if (item && item.path && kindOf(item.path)) approvedMedia.add(path.resolve(item.path));
+    return loaded;
+  } catch { return def; }
 }
 function saveState() { try { fs.writeFileSync(stateFile(), JSON.stringify(state, null, 1)); } catch {} }
 
@@ -37,6 +63,34 @@ const wvReady = (async () => {
     if (components && components.whenReady) await Promise.race([components.whenReady(), new Promise(r => setTimeout(r, 40000))]);
   } catch (e) { console.error('Widevine indisponível:', e && e.message); }
 })();
+
+// ---------- mídia local segura ----------
+function approveItems(items) {
+  for (const item of items) approvedMedia.add(path.resolve(item.path));
+  return items;
+}
+function mediaUrlFor(file) {
+  const resolved = path.resolve(String(file || ''));
+  if (!approvedMedia.has(resolved) || !kindOf(resolved)) return null;
+  try { if (!fs.statSync(resolved).isFile()) return null; } catch { return null; }
+  const token = crypto.randomBytes(24).toString('hex');
+  mediaTokens.set(token, resolved);
+  return `vmh-media://media/${token}`;
+}
+function registerMediaProtocol() {
+  protocol.handle('vmh-media', request => {
+    const token = new URL(request.url).pathname.replace(/^\//, '');
+    const file = mediaTokens.get(token);
+    if (!file || !approvedMedia.has(file)) return new Response('Não autorizado', { status: 403 });
+    return net.fetch(pathToFileURL(file).toString(), { headers: request.headers });
+  });
+}
+function openPathsInShell(paths) {
+  const items = approveItems(scanPaths(paths));
+  if (!items.length) return;
+  if (shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send('open-local', items);
+  else pendingOpenPaths = items.map(i => i.path);
+}
 
 // ---------- visões dos serviços ----------
 const CHROME_UA = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
@@ -147,7 +201,7 @@ async function createWindow() {
     backgroundColor: '#0f1015', autoHideMenuBar: true, show: false
   });
   win.setMenuBarVisibility(false);
-  shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false } });
+  shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(shellView);
   shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
   shellView.webContents.on('did-finish-load', () => { sendLayout(); notifyShell(); });
@@ -174,8 +228,23 @@ function notifyShell() {
   shellView.webContents.send('runtime', { active, activeId: activeId ? activeId.split(':')[0] : null });
 }
 
+function createTray() {
+  if (tray || process.platform !== 'linux' || !LINUX.support.tray) return;
+  try {
+    tray = new Tray(path.join(__dirname, '..', 'build', 'icon.png'));
+    tray.setToolTip('VibeMusic Hub');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Abrir VibeMusic Hub', click: () => { win?.show(); win?.focus(); } },
+      { label: 'Pausar tudo', click: () => { pauseEverything(); shellView?.webContents.send('pause-local'); } },
+      { type: 'separator' },
+      { label: 'Sair', click: () => app.quit() },
+    ]));
+    tray.on('click', () => { if (!win) return; win.isVisible() ? win.hide() : (win.show(), win.focus()); });
+  } catch (e) { console.error('Bandeja indisponível:', e.message); tray = null; }
+}
+
 // ---------- IPC ----------
-ipcMain.handle('init', () => ({ services: SERVICES, state, version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron }));
+ipcMain.handle('init', () => ({ services: SERVICES, state, version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron, linux: LINUX, display: (() => { try { const d = screen.getPrimaryDisplay(); return { scaleFactor: d.scaleFactor, size: d.size }; } catch { return null; } })(), pendingOpen: approveItems(scanPaths(pendingOpenPaths)) }));
 ipcMain.handle('widevine', async () => {
   try {
     const { components } = require('electron');
@@ -185,7 +254,14 @@ ipcMain.handle('widevine', async () => {
   } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
 });
 ipcMain.handle('save', (_e, patch) => {
-  Object.assign(state, patch);
+  const allowed = ['installed', 'accounts', 'accSel', 'theme', 'flags', 'tourDone', 'hibMin', 'lastService', 'local'];
+  const clean = {};
+  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) clean[key] = patch[key];
+  if (clean.local) {
+    clean.local.items = (clean.local.items || []).filter(i => i && i.path && kindOf(i.path)).slice(0, 5000);
+    for (const item of clean.local.items) approvedMedia.add(path.resolve(item.path));
+  }
+  Object.assign(state, clean); patch = clean;
   if (patch.theme) nativeTheme.themeSource = patch.theme === 'system' ? 'system' : patch.theme;
   saveState(); return true;
 });
@@ -219,7 +295,75 @@ ipcMain.on('sleep', (_e, minutes) => {
   if (minutes > 0) sleepTimer = setTimeout(() => { pauseEverything(); sleepTimer = null; shellView.webContents.send('sleep-done'); }, minutes * 60000);
 });
 ipcMain.on('open-external', (_e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
-ipcMain.on('notify', (_e, t) => { if (state.flags.notif && !state.flags.dnd && Notification.isSupported()) new Notification({ title: t.title, body: t.body }).show(); });
+ipcMain.on('notify', (_e, t) => { if (state.flags.notif && !state.flags.dnd && Notification.isSupported()) new Notification({ title: String(t.title || 'VibeMusic Hub').slice(0, 120), body: String(t.body || '').slice(0, 240) }).show(); });
+
+ipcMain.handle('local-pick', async (_e, mode) => {
+  const filters = [
+    { name: 'Música e vídeo', extensions: ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'webm', 'mp4', 'm4v', 'ogv', 'mov', 'mkv'] },
+    { name: 'Todos os arquivos', extensions: ['*'] },
+  ];
+  const result = await dialog.showOpenDialog(win, {
+    title: mode === 'folder' ? 'Adicionar pasta de música/vídeo' : 'Adicionar músicas e vídeos',
+    properties: mode === 'folder' ? ['openDirectory', 'multiSelections'] : ['openFile', 'multiSelections'],
+    filters,
+  });
+  if (result.canceled) return [];
+  return approveItems(scanPaths(result.filePaths));
+});
+ipcMain.handle('local-add-paths', (_e, paths) => approveItems(scanPaths(Array.isArray(paths) ? paths.slice(0, 100) : [])));
+ipcMain.handle('local-url', (_e, file) => mediaUrlFor(file));
+ipcMain.handle('local-subtitle', async (_e, file) => {
+  const resolved = path.resolve(String(file || ''));
+  if (!isSubtitle(resolved)) return null;
+  const mediaBase = resolved.replace(/\.(srt|vtt)$/i, '');
+  const ownsMedia = [...approvedMedia].some(p => p.replace(/\.[^.]+$/, '') === mediaBase);
+  if (!ownsMedia) return null;
+  const text = await fs.promises.readFile(resolved, 'utf8');
+  return srtToVtt(text.slice(0, 2_000_000));
+});
+ipcMain.handle('local-refresh', (_e, paths) => approveItems((Array.isArray(paths) ? paths : []).map(p => { try { return describeFile(p); } catch { return null; } }).filter(Boolean)));
+ipcMain.on('miniplayer', (_e, on) => { if (win) { win.setAlwaysOnTop(Boolean(on), 'floating'); if (on) win.setSize(420, 320); } });
+ipcMain.on('local-playing', () => pauseEverything());
+
+async function latestRelease() {
+  const res = await fetch('https://api.github.com/repos/tonysantquees95-code/vibemusic-hub/releases/latest', { headers: { 'User-Agent': 'VibeMusic-Hub', Accept: 'application/vnd.github+json' } });
+  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}`);
+  return res.json();
+}
+ipcMain.handle('update-check', async () => {
+  try {
+    const rel = await latestRelease();
+    const asset = assetFor(rel, LINUX.family);
+    return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: asset ? { name: asset.name, size: asset.size } : null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: LINUX.recommendedPackage };
+  } catch (e) { return { ok: false, msg: e.message }; }
+});
+ipcMain.handle('update-download', async () => {
+  try {
+    const rel = await latestRelease();
+    const asset = assetFor(rel, LINUX.family);
+    const sumsAsset = (rel.assets || []).find(a => /^SHA256SUMS(\.txt)?$/i.test(a.name));
+    if (!asset || !sumsAsset) throw new Error('Release sem pacote para esta distro ou sem SHA256SUMS.');
+    if (!isTrustedGithubDownload(asset.browser_download_url) || !isTrustedGithubDownload(sumsAsset.browser_download_url)) throw new Error('Endereço de download não confiável.');
+    const sums = parseChecksums(await (await fetch(sumsAsset.browser_download_url)).text());
+    const expected = sums[asset.name];
+    if (!expected) throw new Error('Checksum do pacote não encontrado.');
+    const dest = path.join(app.getPath('downloads'), path.basename(asset.name));
+    const res = await fetch(asset.browser_download_url);
+    if (!res.ok || !res.body) throw new Error(`Download falhou (${res.status}).`);
+    const out = fs.createWriteStream(dest);
+    for await (const chunk of res.body) out.write(chunk);
+    await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
+    const actual = await sha256File(dest);
+    if (actual !== expected) { await fs.promises.unlink(dest).catch(() => {}); throw new Error('SHA-256 não confere; arquivo apagado.'); }
+    return { ok: true, path: dest, name: asset.name, sha256: actual };
+  } catch (e) { return { ok: false, msg: e.message }; }
+});
+ipcMain.handle('open-path', async (_e, file) => {
+  const downloads = path.resolve(app.getPath('downloads'));
+  const resolved = path.resolve(String(file || ''));
+  if (!resolved.startsWith(downloads + path.sep)) return 'Caminho não autorizado.';
+  return shell.openPath(resolved);
+});
 
 // auto-hibernação: serviços parados e fora de uso vão dormir
 setInterval(() => {
@@ -238,12 +382,15 @@ setInterval(() => {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('second-instance', (_e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } openPathsInShell(argv.filter(p => kindOf(p))); });
+  app.on('open-file', (e, file) => { e.preventDefault(); openPathsInShell([file]); });
   const boot = async () => {
     state = loadState();
     if (process.env.VMH_SIZE) { const [w, h] = process.env.VMH_SIZE.split('x').map(Number); state.bounds = { width: w, height: h }; }
     if (process.env.VMH_FRESH) { state.tourDone = !!process.env.VMH_TOURDONE; }
+    registerMediaProtocol();
     await createWindow();
+    createTray();
     if (process.env.VMH_SHOT) setTimeout(async () => { try { const img = await shellView.webContents.capturePage(); fs.writeFileSync(process.env.VMH_SHOT, img.toPNG()); } catch (e) { console.error(e); } app.quit(); }, 7000);
     if (process.env.VMH_OPEN) setTimeout(() => { shellView.webContents.executeJavaScript(`go('svc:${process.env.VMH_OPEN}')`).catch(() => {}); }, 3500);
   };
