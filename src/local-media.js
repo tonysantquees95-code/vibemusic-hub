@@ -119,12 +119,25 @@ function readMetadata(file) {
   } catch { return {}; }
 }
 
+// .webm serve para música e para vídeo: só é vídeo se o arquivo declarar uma faixa de vídeo.
+function webmKind(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(1024 * 1024);
+      const head = buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0));
+      return ['V_VP8', 'V_VP9', 'V_AV1'].some(codec => head.includes(codec)) ? 'video' : 'audio';
+    } finally { fs.closeSync(fd); }
+  } catch { return 'audio'; }
+}
+
 function describeFile(file) {
   const resolved = path.resolve(String(file));
-  const kind = kindOf(resolved);
+  let kind = kindOf(resolved);
   if (!kind) return null;
   const stat = fs.statSync(resolved);
   if (!stat.isFile()) return null;
+  if (path.extname(resolved).toLowerCase() === '.webm') kind = webmKind(resolved);
   const meta = readMetadata(resolved);
   const dir = path.dirname(resolved);
   const base = path.basename(resolved, path.extname(resolved));

@@ -37,3 +37,10 @@ test('ID3 título/artista', () => {
   head[6] = (frames.length >> 21) & 0x7f; head[7] = (frames.length >> 14) & 0x7f; head[8] = (frames.length >> 7) & 0x7f; head[9] = frames.length & 0x7f;
   assert.deepEqual(parseId3(Buffer.concat([head, frames])), { title: 'Canção', artist: 'Artista' });
 });
+test('webm com faixa de vídeo é vídeo; só com áudio é música', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vmh-'));
+  fs.writeFileSync(path.join(dir, 'clipe.webm'), Buffer.from('cabecalho V_VP9 A_OPUS'));
+  fs.writeFileSync(path.join(dir, 'faixa.webm'), Buffer.from('cabecalho A_OPUS'));
+  const kinds = Object.fromEntries(scanPaths([dir]).map(i => [i.title, i.kind]));
+  assert.deepEqual(kinds, { clipe: 'video', faixa: 'audio' });
+});
