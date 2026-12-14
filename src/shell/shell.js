@@ -166,7 +166,7 @@ function qItems() {
 }
 function resHtml() {
   const L = qItems(); hl = Math.min(hl, Math.max(0, L.length - 1));
-  return L.map((x, i) => `<button class="nav ${i === hl ? 'hl' : ''}" data-qi="${i}">${x.s ? mono(x.s) : `<span class="ico">${IC.open}</span>`}<span class="lbl">${x.l}</span></button>`).join('') || '<p class="note">Nada encontrado.</p>';
+  return L.map((x, i) => `<button class="nav ${i === hl ? 'hl' : ''}" data-qi="${i}">${x.s ? mono(x.s) : `<span class="ico">${IC.open}</span>`}<span class="lbl">${esc(x.l)}</span></button>`).join('') || '<p class="note">Nada encontrado.</p>';
 }
 function tourHtml() {
   const T = [[null, 'Bem-vindo ao VibeMusic Hub', 'Todos os seus streamings de música em um só lugar, leve e feito para Linux.'], [IC.home, 'Seus serviços', 'Cada serviço fica na barra lateral, com login e sessão separados dos outros.'], [IC.plus, 'Adicione quantos quiser', 'Adicione Deezer, Spotify, YouTube Music e outros. Pode usar dois ou mais ao mesmo tempo.'], [IC.search, 'Vá a qualquer lugar', 'Aperte Ctrl+K para buscar serviços e ações, de qualquer tela.'], [IC.leaf, 'Leve no computador', 'Serviços parados dormem sozinhos, e o timer para dormir pausa a música na hora que você escolher.']];

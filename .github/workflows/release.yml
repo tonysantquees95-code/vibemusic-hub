@@ -22,7 +22,7 @@ jobs:
       - name: Nomes simples, latest-linux.yml e checksums
         run: |
           cd dist
-          cp vibemusic-hub-*-x64.AppImage vibemusic-hub.AppImage
+          cp vibemusic-hub-*-x86_64.AppImage vibemusic-hub.AppImage
           cp vibemusic-hub-*-amd64.deb vibemusic-hub.deb 2>/dev/null || cp vibemusic-hub-*-x64.deb vibemusic-hub.deb
           cp vibemusic-hub-*-x86_64.rpm vibemusic-hub.rpm 2>/dev/null || cp vibemusic-hub-*-x64.rpm vibemusic-hub.rpm
           python3 - <<'PY'
