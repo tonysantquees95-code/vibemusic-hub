@@ -11,6 +11,7 @@ const { detectLinux } = require('./linux');
 const { scanPaths, describeFile, kindOf, isSubtitle, srtToVtt } = require('./local-media');
 const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDownload } = require('./update');
 const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
+const { pedidoDeTocar, urlDeBusca, TOCAR_PRIMEIRO } = require('./tocar');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -42,6 +43,7 @@ let tray = null;
 const mediaTokens = new Map();
 const approvedMedia = new Set();
 let pendingOpenPaths = process.argv.slice(1).filter(p => kindOf(p));
+const pedidoInicial = pedidoDeTocar(process.argv);
 
 // ---------- preferências ----------
 const stateFile = () => path.join(app.getPath('userData'), 'vibemusic-state.json');
@@ -162,6 +164,24 @@ function showService(id) {
   win.contentView.removeChildView(shellView); win.contentView.addChildView(shellView);
   setShellBounds('service');
   sendLayout();
+}
+// Pedido do Marvin: abre a busca do serviço dentro do app e tenta tocar o primeiro resultado.
+function tocarBusca(pedido) {
+  if (!pedido || !win || !shellView) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  shellView.webContents.executeJavaScript(`addService(${JSON.stringify(pedido.servico)})`).catch(() => {});
+  const v = ensureView(pedido.servico, state.accSel[pedido.servico] || 0);
+  wvReady.then(() => {
+    if (v.webContents.isDestroyed()) return;
+    let tentativas = 0;
+    const tentar = () => {
+      if (v.webContents.isDestroyed() || tentativas++ >= 8) return;
+      v.webContents.executeJavaScript(TOCAR_PRIMEIRO).then(ok => { if (!ok) setTimeout(tentar, 1500); }).catch(() => setTimeout(tentar, 1500));
+    };
+    v.webContents.once('did-finish-load', () => setTimeout(tentar, 2500));
+    v.webContents.loadURL(urlDeBusca(pedido.texto));
+  });
 }
 function showShell() {
   if (activeId) { const v = views.get(activeId); if (v && win.contentView.children.includes(v)) win.contentView.removeChildView(v); }
@@ -385,7 +405,7 @@ setInterval(() => {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
-  app.on('second-instance', (_e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } openPathsInShell(argv.filter(p => kindOf(p))); });
+  app.on('second-instance', (_e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } openPathsInShell(argv.filter(p => kindOf(p))); tocarBusca(pedidoDeTocar(argv)); });
   app.on('open-file', (e, file) => { e.preventDefault(); openPathsInShell([file]); });
   const boot = async () => {
     state = loadState();
@@ -398,6 +418,7 @@ else {
     if (process.env.VMH_VIEW) setTimeout(() => { shellView.webContents.executeJavaScript(`go(${JSON.stringify(process.env.VMH_VIEW)})`).catch(() => {}); }, 2500);
     if (process.env.VMH_PLAY_FIRST) setTimeout(() => { shellView.webContents.executeJavaScript(`(() => { const i = (st.local.items || [])[0]; if (i) playLocal(i.id); })()`).catch(() => {}); }, 3200);
     if (process.env.VMH_SHOT) setTimeout(async () => { try { const img = await shellView.webContents.capturePage(); fs.writeFileSync(process.env.VMH_SHOT, img.toPNG()); } catch (e) { console.error(e); } app.quit(); }, Number(process.env.VMH_SHOT_DELAY || 7000));
+    if (pedidoInicial) setTimeout(() => tocarBusca(pedidoInicial), 2500);
     if (process.env.VMH_OPEN) setTimeout(() => { shellView.webContents.executeJavaScript(`go('svc:${process.env.VMH_OPEN}')`).catch(() => {}); }, 3500);
   };
   app.whenReady().then(boot);
