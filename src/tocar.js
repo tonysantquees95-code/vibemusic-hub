@@ -1,16 +1,18 @@
 'use strict';
 // Pedido de música vindo de fora (o Marvin, mordomo da suíte Vetorial):
-//   vibemusic-hub --tocar="nome da música ou artista"
+//   vibemusic-hub --tocar="nome da música ou artista" [--fundo]
 // Abre a busca do Deezer dentro do app e tenta tocar o primeiro resultado.
+// Com --fundo, toca sem tomar a tela (o Marvin continua na frente).
 
 const LIMITE = 120;
 
 function pedidoDeTocar(argv) {
+  const fundo = (argv || []).some(a => String(a) === '--fundo');
   for (const a of argv || []) {
     const s = String(a);
     if (!s.startsWith('--tocar=')) continue;
     const texto = s.slice(8).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIMITE);
-    if (texto) return { servico: 'deezer', texto };
+    if (texto) return { servico: 'deezer', texto, fundo };
   }
   return null;
 }
