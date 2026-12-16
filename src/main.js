@@ -168,8 +168,7 @@ function showService(id) {
 // Pedido do Marvin: abre a busca do serviço dentro do app e tenta tocar o primeiro resultado.
 function tocarBusca(pedido) {
   if (!pedido || !win || !shellView) return;
-  if (win.isMinimized()) win.restore();
-  win.show(); win.focus();
+  if (!pedido.fundo) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
   shellView.webContents.executeJavaScript(`addService(${JSON.stringify(pedido.servico)})`).catch(() => {});
   const v = ensureView(pedido.servico, state.accSel[pedido.servico] || 0);
   wvReady.then(() => {
@@ -230,7 +229,11 @@ async function createWindow() {
   const [w, h] = win.getContentSize(); shellView.setBounds({ x: 0, y: 0, width: w, height: h });
   // A janela não carrega página própria (tudo fica no shellView), então 'ready-to-show' nunca dispara.
   // Mostra quando o shell termina de carregar, com uma garantia de 4s.
-  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); };
+  // Pedido do Marvin com --fundo: a janela abre minimizada, sem tomar a tela, e a música toca atrás.
+  const reveal = () => {
+    if (!win || win.isDestroyed() || win.isVisible()) return;
+    if (pedidoInicial && pedidoInicial.fundo) { win.showInactive(); win.minimize(); } else win.show();
+  };
   shellView.webContents.once('did-finish-load', reveal);
   setTimeout(reveal, 4000);
   win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
@@ -405,7 +408,12 @@ setInterval(() => {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
-  app.on('second-instance', (_e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } openPathsInShell(argv.filter(p => kindOf(p))); tocarBusca(pedidoDeTocar(argv)); });
+  app.on('second-instance', (_e, argv) => {
+    const pedido = pedidoDeTocar(argv);
+    if (win && !(pedido && pedido.fundo)) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+    openPathsInShell(argv.filter(p => kindOf(p)));
+    tocarBusca(pedido);
+  });
   app.on('open-file', (e, file) => { e.preventDefault(); openPathsInShell([file]); });
   const boot = async () => {
     state = loadState();

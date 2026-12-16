@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { pedidoDeTocar, urlDeBusca, LIMITE } = require('../src/tocar');
 
 test('lê o pedido de música do Marvin', () => {
-  assert.deepEqual(pedidoDeTocar(['/opt/app', '--tocar=Imagine Dragons Believer']), { servico: 'deezer', texto: 'Imagine Dragons Believer' });
+  assert.deepEqual(pedidoDeTocar(['/opt/app', '--tocar=Imagine Dragons Believer']), { servico: 'deezer', texto: 'Imagine Dragons Believer', fundo: false });
   assert.equal(pedidoDeTocar(['/opt/app', 'musica.mp3']), null);
   assert.equal(pedidoDeTocar(['--tocar=   ']), null);
 });
@@ -18,4 +18,10 @@ test('a busca fica no Deezer e o texto vai codificado', () => {
   assert.equal(decodeURIComponent(u.pathname.split('/').pop()), 'AC/DC & Queen?#x');
   assert.equal(u.search, '');
   assert.equal(u.hash, '');
+});
+test('com --fundo o pedido toca sem mostrar a janela', () => {
+  assert.equal(pedidoDeTocar(['/opt/app', '--tocar=Believer', '--fundo']).fundo, true);
+  assert.equal(pedidoDeTocar(['/opt/app', '--fundo', '--tocar=Believer']).fundo, true);
+  assert.equal(pedidoDeTocar(['/opt/app', '--tocar=--fundo']).fundo, false);
+  assert.equal(pedidoDeTocar(['/opt/app', '--fundo']), null);
 });
