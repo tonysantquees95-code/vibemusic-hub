@@ -12,6 +12,7 @@ const { scanPaths, describeFile, kindOf, isSubtitle, srtToVtt } = require('./loc
 const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDownload } = require('./update');
 const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
 const { pedidoDeTocar, urlDeBusca, TOCAR_PRIMEIRO } = require('./tocar');
+const { LEITURA, comandoJs, aplicarEscuro, prepararServico } = require('./player');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -136,7 +137,9 @@ function ensureView(id, acc) {
     }
   });
   v.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && code !== -3 && shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send('load-error', { id, desc }); });
-  wvReady.then(() => { if (!v.webContents.isDestroyed()) v.webContents.loadURL(svc.url); });
+  const preparo = prepararServico(v.webContents, temaEscuro());
+  Promise.all([wvReady, preparo]).then(() => { if (!v.webContents.isDestroyed()) v.webContents.loadURL(svc.url); });
+  v.__preparo = preparo;
   views.set(key, v);
   return v;
 }
@@ -171,7 +174,7 @@ function tocarBusca(pedido) {
   if (!pedido.fundo) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
   shellView.webContents.executeJavaScript(`addService(${JSON.stringify(pedido.servico)})`).catch(() => {});
   const v = ensureView(pedido.servico, state.accSel[pedido.servico] || 0);
-  wvReady.then(() => {
+  Promise.all([wvReady, v.__preparo]).then(() => {
     if (v.webContents.isDestroyed()) return;
     let tentativas = 0;
     const tentar = () => {
@@ -238,8 +241,9 @@ async function createWindow() {
   setTimeout(reveal, 4000);
   win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
   win.on('close', saveState);
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; destruirMini(); });
   nativeTheme.themeSource = nativeThemeSource(state.theme);
+  nativeTheme.on('updated', retemarServicos);
 }
 
 function sendLayout() {
@@ -268,6 +272,69 @@ function createTray() {
   } catch (e) { console.error('Bandeja indisponível:', e.message); tray = null; }
 }
 
+// ---------- tema dos serviços e mini player ----------
+const temaEscuro = () => nativeTheme.shouldUseDarkColors;
+function retemarServicos() {
+  for (const v of views.values()) aplicarEscuro(v.webContents, temaEscuro());
+}
+
+let mini = null, miniKey = null, miniFechado = false, lendo = false;
+const miniCores = () => themeById(state.theme === 'system' ? (temaEscuro() ? 'dark' : 'light') : state.theme).colors;
+function destruirMini() { if (mini && !mini.isDestroyed()) mini.destroy(); mini = null; }
+function criarMini() {
+  const area = screen.getPrimaryDisplay().workArea;
+  mini = new BrowserWindow({
+    width: 380, height: 86, x: area.x + area.width - 396, y: area.y + area.height - 102,
+    frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, show: false,
+    title: 'VibeMusic Hub - mini player', backgroundColor: miniCores().surface,
+    webPreferences: { preload: path.join(__dirname, 'mini', 'mini-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
+  });
+  mini.setAlwaysOnTop(true, 'floating');
+  mini.setVisibleOnAllWorkspaces(true);
+  mini.on('closed', () => { mini = null; });
+  mini.loadFile(path.join(__dirname, 'mini', 'index.html'));
+}
+// Escolhe o serviço que está tocando; se nenhum, mantém o último pausado.
+async function atualizarMini() {
+  if (lendo || !win) return;
+  lendo = true;
+  try {
+    const achados = [];
+    for (const [key, v] of views) {
+      if (v.webContents.isDestroyed()) continue;
+      const info = await Promise.race([v.webContents.executeJavaScript(LEITURA), new Promise(r => setTimeout(r, 800, null))]).catch(() => null);
+      if (info) achados.push({ key, ...info });
+    }
+    const atual = achados.find(a => a.playing) || achados.find(a => a.key === miniKey);
+    if (!win) return;
+    if (!atual) { miniKey = null; destruirMini(); return; }
+    if (atual.key !== miniKey) miniFechado = false;
+    miniKey = atual.key;
+    // Não aparece enquanto a pessoa já está olhando o próprio serviço.
+    const olhando = win.isFocused() && activeId === atual.key;
+    if (miniFechado || olhando) { if (mini) mini.hide(); return; }
+    if (!mini) criarMini();
+    if (mini.webContents.isLoading()) return;
+    const svc = SERVICES.find(s => s.id === atual.key.split(':')[0]);
+    mini.webContents.send('mini-estado', { title: atual.title, artist: atual.artist, art: atual.art, playing: atual.playing, service: svc.name, colors: miniCores() });
+    if (!mini.isVisible()) mini.showInactive();
+  } finally { lendo = false; }
+}
+ipcMain.on('mini-cmd', (e, cmd) => {
+  if (!mini || e.sender !== mini.webContents) return;
+  if (cmd === 'close') { miniFechado = true; mini.hide(); return; }
+  const v = views.get(miniKey);
+  if (!v || !win) return;
+  if (cmd === 'open') {
+    const [id] = miniKey.split(':');
+    if (win.isMinimized()) win.restore();
+    win.show(); win.focus(); showService(id); mini.hide(); return;
+  }
+  const js = comandoJs(cmd);
+  if (js) v.webContents.executeJavaScript(js, true).then(() => setTimeout(atualizarMini, 250)).catch(() => {});
+});
+setInterval(atualizarMini, 1000);
+
 // ---------- IPC ----------
 ipcMain.handle('init', () => ({ services: SERVICES, state, version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron, linux: LINUX, display: (() => { try { const d = screen.getPrimaryDisplay(); return { scaleFactor: d.scaleFactor, size: d.size }; } catch { return null; } })(), pendingOpen: approveItems(scanPaths(pendingOpenPaths)) }));
 ipcMain.handle('widevine', async () => {
@@ -288,7 +355,7 @@ ipcMain.handle('save', (_e, patch) => {
   }
   if (Object.prototype.hasOwnProperty.call(clean, 'theme')) clean.theme = normalizeTheme(clean.theme);
   Object.assign(state, clean); patch = clean;
-  if (patch.theme) { nativeTheme.themeSource = nativeThemeSource(patch.theme); if (win && !win.isDestroyed()) win.setBackgroundColor(themeById(patch.theme).colors.bg); }
+  if (patch.theme) { nativeTheme.themeSource = nativeThemeSource(patch.theme); retemarServicos(); if (win && !win.isDestroyed()) win.setBackgroundColor(themeById(patch.theme).colors.bg); }
   saveState(); return true;
 });
 ipcMain.on('show-service', (_e, id) => showService(id));
