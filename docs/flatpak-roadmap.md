@@ -1,5 +1,7 @@
 # Flatpak e ARM64 — roadmap
 
+> Atualização 2026-12-18: a ficha, o atalho e o ícone do Flathub estão em `data/`. Veja `docs/flathub.md`.
+
 Esta candidata **não** publica Flatpak nem ARM64. O manifesto abaixo é apenas ponto de partida e não foi validado no Flathub.
 
 ## Flatpak

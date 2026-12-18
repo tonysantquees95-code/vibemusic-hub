@@ -22,7 +22,9 @@ app.commandLine.appendSwitch('disable-features', 'MediaRouter');
 process.on('unhandledRejection', (e) => console.error('aviso:', e && e.message));
 if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox'); // AppImage não instala o helper de sandbox
 app.setName('VibeMusic Hub');
-if (process.platform === 'linux') app.setDesktopName('vibemusic-hub.desktop');
+// No Flatpak o atalho instalado tem o ID do app; o nome precisa bater para o ícone certo no Wayland.
+const FLATPAK_ID = process.env.FLATPAK_ID || '';
+if (process.platform === 'linux') app.setDesktopName(FLATPAK_ID ? `${FLATPAK_ID}.desktop` : 'vibemusic-hub.desktop');
 
 const LINUX = (() => {
   let osReleaseText = '';
@@ -426,11 +428,14 @@ async function latestRelease() {
 ipcMain.handle('update-check', async () => {
   try {
     const rel = await latestRelease();
+    if (FLATPAK_ID) return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: 'Flatpak (pela loja de apps)' };
     const asset = assetFor(rel, LINUX.family);
     return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: asset ? { name: asset.name, size: asset.size } : null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: LINUX.recommendedPackage };
   } catch (e) { return { ok: false, msg: e.message }; }
 });
 ipcMain.handle('update-download', async () => {
+  // No Flatpak quem atualiza é a loja de apps (Flathub); baixar .deb/AppImage aqui não serviria.
+  if (FLATPAK_ID) return { ok: false, msg: 'no Flatpak, a atualização chega pela loja de apps (Central de Programas, GNOME Software ou Discover).' };
   try {
     const rel = await latestRelease();
     const asset = assetFor(rel, LINUX.family);

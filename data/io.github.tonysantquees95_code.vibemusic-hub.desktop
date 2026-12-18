@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=VibeMusic Hub
+GenericName=Music Player
+GenericName[pt_BR]=Player de música
+Comment=Listen to your music services and local files in one place
+Comment[pt_BR]=Ouça seus serviços de música e arquivos locais em um só lugar
+Icon=io.github.tonysantquees95_code.vibemusic-hub
+Exec=vibemusic-hub %U
+Terminal=false
+StartupNotify=true
+StartupWMClass=vibemusic-hub
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=music;streaming;player;deezer;spotify;playlist;video;
+Keywords[pt_BR]=música;streaming;player;deezer;spotify;playlist;vídeo;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/wav;audio/mp4;video/mp4;video/webm;video/ogg;video/quicktime;video/x-matroska;

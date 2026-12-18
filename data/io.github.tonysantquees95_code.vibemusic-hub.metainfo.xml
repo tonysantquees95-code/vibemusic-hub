@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Vetorial Tech -->
+<component type="desktop-application">
+  <id>io.github.tonysantquees95_code.vibemusic-hub</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+
+  <name>VibeMusic Hub</name>
+  <summary>Your music services in one place</summary>
+  <summary xml:lang="pt-BR">Seus serviços de música em um só lugar</summary>
+
+  <developer id="io.github.tonysantquees95_code">
+    <name translate="no">Vetorial Tech</name>
+  </developer>
+
+  <description>
+    <p>VibeMusic Hub brings the official web players of your music streaming services and the music and videos stored on your computer together in one window.</p>
+    <p xml:lang="pt-BR">O VibeMusic Hub junta numa só janela os players web oficiais dos seus serviços de música e as músicas e vídeos guardados no seu computador.</p>
+    <p>Add services such as Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music, SoundCloud and Qobuz. Each service runs in its own isolated session, and you can keep more than one account of the same service. You need your own account with each service.</p>
+    <p xml:lang="pt-BR">Adicione serviços como Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music, SoundCloud e Qobuz. Cada serviço roda numa sessão separada, e dá para ter mais de uma conta do mesmo serviço. É preciso ter conta própria em cada serviço.</p>
+    <ul>
+      <li>Play local music and video files, with search, favorites, queues, playlists and subtitles</li>
+      <li xml:lang="pt-BR">Toque músicas e vídeos do computador, com busca, favoritos, fila, playlists e legendas</li>
+      <li>Use the keyboard media keys and the desktop media controls</li>
+      <li xml:lang="pt-BR">Use as teclas de mídia do teclado e os controles de mídia da área de trabalho</li>
+      <li>Keep a small mini player always on top</li>
+      <li xml:lang="pt-BR">Deixe um mini player pequeno sempre por cima das janelas</li>
+      <li>Pause everything at once or set a sleep timer</li>
+      <li xml:lang="pt-BR">Pause tudo de uma vez ou use o timer para dormir</li>
+      <li>Put unused services to sleep to save memory</li>
+      <li xml:lang="pt-BR">Deixe os serviços parados dormindo para economizar memória</li>
+      <li>Jump to any service or file with Ctrl+K</li>
+      <li xml:lang="pt-BR">Vá para qualquer serviço ou arquivo com Ctrl+K</li>
+      <li>Choose from ten themes, which also apply inside the streaming services</li>
+      <li xml:lang="pt-BR">Escolha entre dez temas, que valem também dentro dos serviços</li>
+    </ul>
+    <p>VibeMusic Hub is an independent project. It is not affiliated with, sponsored by or endorsed by any streaming service.</p>
+    <p xml:lang="pt-BR">O VibeMusic Hub é um projeto independente, sem ligação, patrocínio ou aprovação de nenhum serviço de streaming.</p>
+    <p>The interface is currently available only in Brazilian Portuguese.</p>
+    <p xml:lang="pt-BR">Por enquanto, a interface está disponível só em português do Brasil.</p>
+  </description>
+
+  <launchable type="desktop-id">io.github.tonysantquees95_code.vibemusic-hub.desktop</launchable>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-mayvis-player.png</image>
+      <caption>Local music library with the player</caption>
+      <caption xml:lang="pt-BR">Biblioteca de músicas do computador com o player</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-vetorial-biblioteca.png</image>
+      <caption>Your music and video files, with favorites and playlists</caption>
+      <caption xml:lang="pt-BR">Suas músicas e vídeos, com favoritos e playlists</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-vetorial.png</image>
+      <caption>Themes and memory saving settings</caption>
+      <caption xml:lang="pt-BR">Temas e economia de memória nos ajustes</caption>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/tonysantquees95-code/vibemusic-hub</url>
+  <url type="bugtracker">https://github.com/tonysantquees95-code/vibemusic-hub/issues</url>
+  <url type="vcs-browser">https://github.com/tonysantquees95-code/vibemusic-hub</url>
+  <url type="faq">https://github.com/tonysantquees95-code/vibemusic-hub/blob/main/FAQ.md</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#ffb38a</color>
+    <color type="primary" scheme_preference="dark">#a3264f</color>
+  </branding>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="language-profanity">moderate</content_attribute>
+    <content_attribute id="money-purchasing">intense</content_attribute>
+  </content_rating>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <releases>
+    <release version="0.2.3" date="2026-12-17">
+      <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.2.3</url>
+      <description>
+        <ul>
+          <li>Mini player that stays on top, with cover, title and playback buttons</li>
+          <li>Dark themes now also apply inside the streaming services</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.2" date="2026-12-16">
+      <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.2.2</url>
+      <description>
+        <p>Songs can be started from the command line, also in the background without showing the window.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-15">
+      <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.2.0</url>
+      <description>
+        <ul>
+          <li>Local library and player for music and video files, with playlists and subtitles</li>
+          <li>Ten ready-made themes</li>
+          <li>Better detection of Linux distributions and desktops</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.2" date="2026-12-10"/>
+    <release version="0.1.1" date="2026-12-10"/>
+  </releases>
+</component>
