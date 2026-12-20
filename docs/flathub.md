@@ -6,7 +6,7 @@ Situação em 2026-12-20. Regras conferidas em docs.flathub.org (Requirements, S
 
 | Arquivo | Para que serve |
 |---|---|
-| `data/io.github.tonysantquees95_code.vibemusic-hub.metainfo.xml` | Ficha da loja: nome, resumo, descrição (inglês e português), capturas, versões, licença Apache-2.0, classificação OARS e cores da marca. Passa no `appstreamcli validate --pedantic`. |
+| `data/io.github.tonysantquees95_code.vibemusic-hub.metainfo.xml` | Ficha da loja: nome, resumo, descrição (inglês e português), 4 capturas em cada idioma, versões, licença Apache-2.0, classificação OARS e cores da marca. Passa no `appstreamcli validate --pedantic`. |
 | `data/io.github.tonysantquees95_code.vibemusic-hub.desktop` | Atalho do menu de apps. Passa no `desktop-file-validate`. |
 | `data/icons/io.github.tonysantquees95_code.vibemusic-hub.svg` | Ícone para o Flathub: o mesmo desenho de `build/icon.svg`, com uma pequena margem, como pede o guia de qualidade. |
 | `AI-DISCLOSURE.md` | Declaração do uso de IA no app, que o Flathub exige. |
@@ -17,7 +17,7 @@ Situação em 2026-12-20. Regras conferidas em docs.flathub.org (Requirements, S
 ## O que ainda impede o envio
 
 1. **Interface em inglês (resolvido na 0.3.0).** A interface agora está em inglês e português, com o ajuste de Idioma (o automático segue o Linux). Falta criar a tag v0.3.0 para a versão sair.
-2. **Capturas de tela.** As atuais servem para validar a ficha, mas estão em português, mostram arquivos de teste, não têm a borda da janela e passam de 1000x700. Depois da tradução, tirar 3 a 5 capturas novas no Linux Mint, com a borda da janela, sem maximizar, em até 1000x700, com conteúdo de verdade, e trocar os links na ficha (sempre apontando para uma tag, nunca para `main`).
+2. **Capturas de tela (resolvido).** Quatro capturas em inglês e as mesmas em português, da versão 0.3.0, em 1000x700 com a borda da janela e músicas de exemplo, em `docs/screenshots/en-*.png` e `pt-*.png`. A ficha aponta para o commit que as trouxe. Se quiser capturas tiradas no seu Mint (com o tema e a sombra do Cinnamon), é só trocar os arquivos e o endereço na ficha.
 3. **Uso de IA.** Quase todo o app foi feito com IA. O Flathub aceita se for declarado, mas os revisores podem recusar pela quantidade.
 4. **Histórico curto.** O repositório existe desde 2026-12-09. O Flathub pede histórico de desenvolvimento e versões regulares; algumas semanas a mais de versões ajudam.
 5. **Embrulho de site.** O Flathub recusa apps que só mostram sites. A biblioteca local, o mini player, as teclas de mídia, o timer e a economia de memória contam a favor, e a descrição destaca isso.

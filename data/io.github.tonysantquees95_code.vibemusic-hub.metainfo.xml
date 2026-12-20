@@ -44,19 +44,28 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-mayvis-player.png</image>
-      <caption>Local music library with the player</caption>
-      <caption xml:lang="pt-BR">Biblioteca de músicas do computador com o player</caption>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/en-library.png</image>
+      <image xml:lang="pt-BR">https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/pt-library.png</image>
+      <caption>Play the music and videos stored on your computer</caption>
+      <caption xml:lang="pt-BR">Toque as músicas e vídeos do seu computador</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-vetorial-biblioteca.png</image>
-      <caption>Your music and video files, with favorites and playlists</caption>
-      <caption xml:lang="pt-BR">Suas músicas e vídeos, com favoritos e playlists</caption>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/en-home.png</image>
+      <image xml:lang="pt-BR">https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/pt-home.png</image>
+      <caption>Your music services and local files on one home screen</caption>
+      <caption xml:lang="pt-BR">Seus serviços de música e arquivos numa só tela inicial</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/v0.2.3/docs/screenshots/tema-vetorial.png</image>
-      <caption>Themes and memory saving settings</caption>
-      <caption xml:lang="pt-BR">Temas e economia de memória nos ajustes</caption>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/en-add.png</image>
+      <image xml:lang="pt-BR">https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/pt-add.png</image>
+      <caption>Add official streaming services, each in its own session</caption>
+      <caption xml:lang="pt-BR">Adicione serviços oficiais, cada um na sua própria sessão</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/en-settings.png</image>
+      <image xml:lang="pt-BR">https://raw.githubusercontent.com/tonysantquees95-code/vibemusic-hub/b9b8af07b3a1bcd4251b5efbc8975f193f008f0e/docs/screenshots/pt-settings.png</image>
+      <caption>Choose the language and a theme</caption>
+      <caption xml:lang="pt-BR">Escolha o idioma e um tema</caption>
     </screenshot>
   </screenshots>
 
