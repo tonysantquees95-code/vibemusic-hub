@@ -36,8 +36,8 @@
     </ul>
     <p>VibeMusic Hub is an independent project. It is not affiliated with, sponsored by or endorsed by any streaming service.</p>
     <p xml:lang="pt-BR">O VibeMusic Hub é um projeto independente, sem ligação, patrocínio ou aprovação de nenhum serviço de streaming.</p>
-    <p>The interface is currently available only in Brazilian Portuguese.</p>
-    <p xml:lang="pt-BR">Por enquanto, a interface está disponível só em português do Brasil.</p>
+    <p>The interface is available in English and Brazilian Portuguese.</p>
+    <p xml:lang="pt-BR">A interface está em inglês e em português do Brasil.</p>
   </description>
 
   <launchable type="desktop-id">io.github.tonysantquees95_code.vibemusic-hub.desktop</launchable>
@@ -84,6 +84,15 @@
   </supports>
 
   <releases>
+    <release version="0.3.0" date="2026-12-20">
+      <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.3.0</url>
+      <description>
+        <ul>
+          <li>The interface is now available in English as well as Brazilian Portuguese</li>
+          <li>A new Language setting, which follows the system language by default</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-12-17">
       <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.2.3</url>
       <description>

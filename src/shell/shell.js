@@ -30,23 +30,28 @@ let sleepSel = 0, sleepLeft = 0, wv = { s: 'idle' }, upd = '';
 let lay = { w: 1180, mode: 'full' };
 let localFilter = 'all', localQ = '', currentLocalId = null, localQueue = [], miniMode = false, subtitleUrl = '';
 const THEME_API = window.VMH_THEMES;
+const I18N = window.VMH_I18N;
+let LANG = 'pt-BR';
+const T = (k, v) => I18N.t(LANG, k, v);
+const themeName = th => I18N.themeText(LANG, th.id);
+const svcDesc = s => T('svc.' + s.id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const isOn = s => st.installed.includes(s.id);
 const get = id => S.find(x => x.id === id);
-const accs = id => st.accounts[id] || ['Pessoal'];
+const accs = id => st.accounts[id] || [T('acc.personal')];
 const mono = s => `<span class="mono" style="background:${s.c}">${s.m}</span>`;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const persist = () => window.vmh.save({ installed: st.installed, accounts: st.accounts, accSel: st.accSel, theme: st.theme, flags: st.flags, hibMin: st.hibMin, tourDone: st.tourDone, lastService: st.lastService, local: st.local });
+const persist = () => window.vmh.save({ lang: st.lang, installed: st.installed, accounts: st.accounts, accSel: st.accSel, theme: st.theme, flags: st.flags, hibMin: st.hibMin, tourDone: st.tourDone, lastService: st.lastService, local: st.local });
 const audible = id => !!(rt.active[id] && rt.active[id].audible);
 const anyAudible = () => Object.keys(rt.active).some(audible);
-const eq = '<span class="eqm" aria-label="Tocando"><i></i><i></i><i></i></span>';
+const eq = () => `<span class="eqm" aria-label="${T('aria.playing')}"><i></i><i></i><i></i></span>`;
 
 function logoSvg(sz) {
-  return `<svg class="lg" width="${sz}" height="${sz}" viewBox="0 0 64 64" role="img" aria-label="Logo VibeMusic Hub"><defs><linearGradient id="lgG${sz}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4f86"/><stop offset="1" stop-color="#ff9a4d"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#lgG${sz})"/><g fill="#fff"><rect class="b b1" x="9" y="13" width="7" height="38" rx="3.5"/><rect class="b b2" x="19.5" y="20" width="7" height="26" rx="3.5"/><rect class="b b3" x="30" y="26" width="7" height="14" rx="3.5"/><rect class="b b4" x="40.5" y="20" width="7" height="26" rx="3.5"/><rect class="b b5" x="51" y="13" width="7" height="38" rx="3.5"/></g></svg>`;
+  return `<svg class="lg" width="${sz}" height="${sz}" viewBox="0 0 64 64" role="img" aria-label="${T('aria.logo')}"><defs><linearGradient id="lgG${sz}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4f86"/><stop offset="1" stop-color="#ff9a4d"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#lgG${sz})"/><g fill="#fff"><rect class="b b1" x="9" y="13" width="7" height="38" rx="3.5"/><rect class="b b2" x="19.5" y="20" width="7" height="26" rx="3.5"/><rect class="b b3" x="30" y="26" width="7" height="14" rx="3.5"/><rect class="b b4" x="40.5" y="20" width="7" height="26" rx="3.5"/><rect class="b b5" x="51" y="13" width="7" height="38" rx="3.5"/></g></svg>`;
 }
 function vLogo(sz) {
-  return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64" role="img" aria-label="Logo Vetorial Tech"><defs><linearGradient id="vtG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M6 8h14l12 30 12-30h14L39 57H25z" fill="url(#vtG)"/></svg>`;
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64" role="img" aria-label="${T('aria.vlogo')}"><defs><linearGradient id="vtG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M6 8h14l12 30 12-30h14L39 57H25z" fill="url(#vtG)"/></svg>`;
 }
 function applyTheme(v) {
   const id = THEME_API.normalizeTheme(v);
@@ -60,87 +65,115 @@ function setTheme(v) {
 }
 function themeCards() {
   const cur = THEME_API.normalizeTheme(st.theme);
-  return `<div class="theme-grid" role="radiogroup" aria-label="Temas prontos">${THEME_API.THEMES.map(t => {
-    const c = t.colors, on = cur === t.id;
-    return `<button class="theme-card ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-theme="${t.id}" aria-label="Tema ${esc(t.name)}">
+  return `<div class="theme-grid" role="radiogroup" aria-label="${T('aria.themes')}">${THEME_API.THEMES.map(t => {
+    const c = t.colors, on = cur === t.id, tx = themeName(t);
+    return `<button class="theme-card ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-theme="${t.id}" aria-label="${esc(T('aria.theme', { name: tx.name }))}">
       <span class="theme-preview" aria-hidden="true" style="background:${c.bg};border-color:${c.line}">
         <span class="tp-side" style="background:${c.surface}"><i class="tp-dot" style="background:${c.accent}"></i><i style="background:${c.mute}"></i><i style="background:${c.surface2}"></i></span>
         <span class="tp-main" style="background:${c.surface}"><i style="background:${c.ink};width:72%"></i><i style="background:${c.mute};width:92%"></i><i style="background:${c.accent};width:44%"></i><i style="background:${c.accent2};width:58%"></i></span>
       </span>
-      <span class="theme-meta"><span class="grow"><b>${esc(t.name)}</b><span>${esc(t.description)}</span></span><span class="theme-check">${IC.check}</span></span>
+      <span class="theme-meta"><span class="grow"><b>${esc(tx.name)}</b><span>${esc(tx.description)}</span></span><span class="theme-check">${IC.check}</span></span>
     </button>`;
   }).join('')}</div>`;
+}
+
+function applyLangStatic() {
+  document.documentElement.lang = LANG;
+  const side = document.querySelector('.side'); if (side) side.setAttribute('aria-label', T('aria.side'));
+  const by = $('brandBy'); if (by) by.textContent = T('app.by');
+  const sec = $('secServices'); if (sec) sec.textContent = T('nav.myServices');
+  const dock = $('playerDock'); if (dock) dock.setAttribute('aria-label', T('aria.dock'));
+}
+async function setLang(pref) {
+  st.lang = I18N.normalizePref(pref);
+  const r = await window.vmh.save({ lang: st.lang });
+  LANG = (r && r.lang) || I18N.resolveLang(st.lang, navigator.languages);
+  applyLangStatic(); relabelDock(); draw();
+}
+function relabelDock() {
+  const dock = $('playerDock'); if (!dock) return;
+  const L = { prev: 'dock.prev', toggle: 'dock.toggle', next: 'dock.next', shuffle: 'dock.shuffle', repeat: 'dock.repeat', pip: 'dock.pip', mini: 'dock.mini', full: 'dock.full' };
+  for (const [k, key] of Object.entries(L)) dock.querySelector(`[data-player="${k}"]`)?.setAttribute('aria-label', T(key));
+  $('dockSeek')?.setAttribute('aria-label', T('dock.pos')); $('dockRate')?.setAttribute('aria-label', T('dock.rate')); $('dockVolume')?.setAttribute('aria-label', T('dock.volume'));
+  if (!currentLocalId) { $('dockTitle').textContent = T('dock.none'); $('dockSub').textContent = T('dock.pick'); }
 }
 
 /* ---------- barra lateral ---------- */
 function navHtml(id, icon, label, extra) { $(id).innerHTML = `<span class="ico">${icon}</span><span class="lbl">${label}${extra || ''}</span>`; }
 function side() {
-  navHtml('navHome', IC.home, 'Início');
-  navHtml('navLocal', IC.folder, 'Meus arquivos');
-  navHtml('navQ', IC.search, 'Ir para…', '<span class="kbd">Ctrl K</span>');
-  navHtml('navAdd', IC.plus, 'Adicionar serviço');
-  navHtml('navSet', IC.gear, 'Ajustes');
-  navHtml('navSleep', IC.moon, sleepLeft ? 'Dorme em ' + fmt(sleepLeft) : 'Timer para dormir');
-  navHtml('navPause', IC.pause, 'Pausar tudo');
+  navHtml('navHome', IC.home, T('nav.home'));
+  navHtml('navLocal', IC.folder, T('nav.local'));
+  navHtml('navQ', IC.search, T('nav.goto'), '<span class="kbd">Ctrl K</span>');
+  navHtml('navAdd', IC.plus, T('nav.add'));
+  navHtml('navSet', IC.gear, T('nav.settings'));
+  navHtml('navSleep', IC.moon, sleepLeft ? T('nav.sleepIn', { time: fmt(sleepLeft) }) : T('nav.sleep'));
+  navHtml('navPause', IC.pause, T('nav.pauseAll'));
   $('navPause').classList.toggle('hide', !anyAudible());
   $('svcList').innerHTML = S.filter(isOn).map(s => {
     const on = view === 'svc:' + s.id;
-    return `<button class="nav ${on ? 'on' : ''}" data-go="svc:${s.id}" aria-current="${on}">${mono(s)}<span class="lbl">${s.name}</span>${audible(s.id) ? eq : ''}</button>`;
+    return `<button class="nav ${on ? 'on' : ''}" data-go="svc:${s.id}" aria-current="${on}">${mono(s)}<span class="lbl">${s.name}</span>${audible(s.id) ? eq() : ''}</button>`;
   }).join('');
   ['navHome:home', 'navLocal:local', 'navAdd:add', 'navSet:set'].forEach(p => { const [id, v] = p.split(':'); $(id).classList.toggle('on', view === v); });
 }
 
 /* ---------- telas ---------- */
 function homeView() {
-  const h = new Date().getHours(), g = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const h = new Date().getHours(), g = T(h < 12 ? 'home.morning' : h < 18 ? 'home.afternoon' : 'home.evening');
   const L = S.filter(isOn), c = get(st.lastService);
-  const stateOf = s => audible(s.id) ? 'Tocando agora' : rt.active[s.id] ? 'Aberto' : 'Fechado, sem gastar memória';
+  const stateOf = s => T(audible(s.id) ? 'home.stPlaying' : rt.active[s.id] ? 'home.stOpen' : 'home.stClosed');
   return `<div class="wrap">
- <div class="topline"><span class="vt">${vLogo(24)} Vetorial Tech</span><a class="soc" data-ext="https://www.instagram.com/vetorial_tech/" role="button" tabindex="0" aria-label="Instagram da Vetorial Tech">${IC.insta}</a></div>
- <section class="hero">${logoSvg(112)}<div class="txt"><span class="muted">${g}!</span><h1>VibeMusic Hub</h1><p class="muted" style="margin:0">Streamings oficiais e seus arquivos de música/vídeo em um só lugar.</p><div class="row" style="margin-top:8px">${c && isOn(c) ? `<button class="btn pri" data-go="svc:${c.id}">${IC.play} Continuar em ${c.name}</button>` : `<button class="btn pri" data-go="add">${IC.plus} Adicionar serviço</button>`}<button class="btn" data-tour="open">${IC.guide} Ver guia</button></div></div></section>
- <h2>Seus arquivos</h2><div class="card"><div class="top"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div><b>Biblioteca local</b><div class="note">${(st.local?.items || []).length} arquivo(s) · privado, sem upload</div></div></div><div class="row"><button class="btn pri" data-go="local">${IC.play} Abrir biblioteca</button><button class="btn" data-local-pick="files">${IC.plus} Adicionar arquivos</button></div></div>
- <h2>Seus serviços</h2>
- <div class="grid">${L.map(s => `<div class="card"><div class="top">${mono(s)}<div><b>${s.name}</b><div class="note">${stateOf(s)} · ${accs(s.id).length} conta(s)</div></div></div><div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} Abrir</button><button class="btn" data-go="manage:${s.id}">Gerenciar</button></div></div>`).join('')}<div class="card"><div class="top"><span class="mono" style="background:var(--surface2);color:var(--accent)">${IC.plus}</span><b>Adicionar serviço</b></div><button class="btn" data-go="add">Ver catálogo</button></div></div>
- <h2>Dicas rápidas</h2>
- <div class="tips"><div class="tip"><span class="ico">${IC.search}</span><div><b>Ctrl+K</b><div class="note">Vá a qualquer serviço ou ajuste digitando.</div></div></div><div class="tip"><span class="ico">${IC.moon}</span><div><b>Timer para dormir</b><div class="note">A música pausa sozinha quando o tempo acaba.</div></div></div><div class="tip"><span class="ico">${IC.leaf}</span><div><b>Economia de memória</b><div class="note">Serviços parados dormem sozinhos.</div></div></div></div>
- <div class="row" style="align-items:center"><span class="note">VibeMusic Hub ${info.version || ''}</span><button class="btn" data-go="set">Ajustes</button></div></div>`;
+ <div class="topline"><span class="vt">${vLogo(24)} Vetorial Tech</span><a class="soc" data-ext="https://www.instagram.com/vetorial_tech/" role="button" tabindex="0" aria-label="${T('aria.insta')}">${IC.insta}</a></div>
+ <section class="hero">${logoSvg(112)}<div class="txt"><span class="muted">${g}!</span><h1>VibeMusic Hub</h1><p class="muted" style="margin:0">${T('home.tagline')}</p><div class="row" style="margin-top:8px">${c && isOn(c) ? `<button class="btn pri" data-go="svc:${c.id}">${IC.play} ${T('home.continue', { name: c.name })}</button>` : `<button class="btn pri" data-go="add">${IC.plus} ${T('nav.add')}</button>`}<button class="btn" data-tour="open">${IC.guide} ${T('home.guide')}</button></div></div></section>
+ <h2>${T('home.yourFiles')}</h2><div class="card"><div class="top"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div><b>${T('home.localLib')}</b><div class="note">${T('home.filesCount', { n: (st.local?.items || []).length })}</div></div></div><div class="row"><button class="btn pri" data-go="local">${IC.play} ${T('home.openLib')}</button><button class="btn" data-local-pick="files">${IC.plus} ${T('home.addFiles')}</button></div></div>
+ <h2>${T('home.yourServices')}</h2>
+ <div class="grid">${L.map(s => `<div class="card"><div class="top">${mono(s)}<div><b>${s.name}</b><div class="note">${stateOf(s)} · ${T('home.accounts', { n: accs(s.id).length })}</div></div></div><div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} ${T('home.open')}</button><button class="btn" data-go="manage:${s.id}">${T('home.manage')}</button></div></div>`).join('')}<div class="card"><div class="top"><span class="mono" style="background:var(--surface2);color:var(--accent)">${IC.plus}</span><b>${T('nav.add')}</b></div><button class="btn" data-go="add">${T('home.catalog')}</button></div></div>
+ <h2>${T('home.tips')}</h2>
+ <div class="tips"><div class="tip"><span class="ico">${IC.search}</span><div><b>Ctrl+K</b><div class="note">${T('home.tipK')}</div></div></div><div class="tip"><span class="ico">${IC.moon}</span><div><b>${T('nav.sleep')}</b><div class="note">${T('home.tipSleep')}</div></div></div><div class="tip"><span class="ico">${IC.leaf}</span><div><b>${T('home.tipMem')}</b><div class="note">${T('home.tipMemNote')}</div></div></div></div>
+ <div class="row" style="align-items:center"><span class="note">VibeMusic Hub ${info.version || ''}</span><button class="btn" data-go="set">${T('nav.settings')}</button></div></div>`;
 }
 function addView() {
-  return `<div class="wrap"><div><h1>Adicionar serviço</h1><p class="muted" style="margin:6px 0 0">Adicione quantos quiser. Cada um fica separado, com login próprio, direto no site oficial.</p></div>
- <div class="grid">${S.map(s => `<div class="card"><div class="top">${mono(s)}<div><b>${s.name}</b></div></div><p>${s.d}</p>${isOn(s) ? `<button class="btn" data-go="svc:${s.id}">${IC.open} Abrir</button>` : `<button class="btn pri" data-inst="${s.id}">${IC.plus} Adicionar</button>`}</div>`).join('')}</div></div>`;
+  return `<div class="wrap"><div><h1>${T('add.title')}</h1><p class="muted" style="margin:6px 0 0">${T('add.note')}</p></div>
+ <div class="grid">${S.map(s => `<div class="card"><div class="top">${mono(s)}<div><b>${s.name}</b></div></div><p>${svcDesc(s)}</p>${isOn(s) ? `<button class="btn" data-go="svc:${s.id}">${IC.open} ${T('home.open')}</button>` : `<button class="btn pri" data-inst="${s.id}">${IC.plus} ${T('add.add')}</button>`}</div>`).join('')}</div></div>`;
 }
 function acctOpts(s) {
   const A = accs(s.id), c = st.accSel[s.id] || 0;
-  return `<div class="seg" role="radiogroup" aria-label="Contas de ${s.name}">${A.map((n, i) => `<button class="opt ${c === i ? 'on' : ''}" role="radio" aria-checked="${c === i}" data-acc="${s.id}:${i}"><span class="dot">${IC.check}</span>${n}</button>`).join('')}<button class="btn" data-addacc="${s.id}">${IC.plus} Nova conta</button></div>`;
+  return `<div class="seg" role="radiogroup" aria-label="${esc(T('aria.accounts', { name: s.name }))}">${A.map((n, i) => `<button class="opt ${c === i ? 'on' : ''}" role="radio" aria-checked="${c === i}" data-acc="${s.id}:${i}"><span class="dot">${IC.check}</span>${esc(n)}</button>`).join('')}<button class="btn" data-addacc="${s.id}">${IC.plus} ${T('manage.newAccount')}</button></div>`;
 }
 function manageView(id) {
   const s = get(id); if (!s) return addView();
   const open = !!rt.active[id];
-  return `<div class="wrap"><div class="head">${mono(s)}<div class="grow"><h1>${s.name}</h1><div class="chips"><span class="chip ok">${IC.check} Adicionado</span><span class="chip">Sessão isolada</span><span class="chip">${IC.leaf} ${audible(id) ? 'Tocando agora' : open ? 'Aberto' : 'Fechado'}</span></div></div>
- <div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} Abrir</button></div></div>
- <section class="set"><h2>Contas</h2>${acctOpts(s)}<span class="note">Cada conta tem login, histórico e playlists separados. Você entra pelo site oficial de ${s.name}; a senha nunca passa pelo VibeMusic Hub.</span></section>
- <section class="set"><h2>Memória</h2><div class="note">Feche o serviço para liberar memória. Ele abre de novo quando você tocar em Abrir.</div><div><button class="btn" data-hib="${s.id}" ${open ? '' : 'disabled'}>${IC.leaf} Hibernar agora</button></div></section>
- <section class="set"><h2>Logins guardados</h2><div class="note">Apaga os logins de todas as contas de ${s.name} neste computador. Na próxima abertura o serviço pede login de novo.</div><div class="row">${confirm === 'apagar:' + s.id ? `<button class="btn warn" data-clear="${s.id}">${IC.trash} Confirmar: apagar logins</button><button class="btn" data-cancel>Cancelar</button>` : `<button class="btn" data-askclear="${s.id}">${IC.trash} Apagar logins</button>`}</div></section>
- <section class="set"><h2>Remover</h2><div class="note">Tira ${s.name} da barra lateral. Os logins continuam guardados caso você adicione de novo (para apagar, use o botão acima).</div><div class="row">${confirm === s.id ? `<button class="btn warn" data-rm="${s.id}">${IC.trash} Confirmar remoção</button><button class="btn" data-cancel>Cancelar</button>` : `<button class="btn" data-ask="${s.id}">${IC.trash} Remover</button>`}</div></section></div>`;
+  return `<div class="wrap"><div class="head">${mono(s)}<div class="grow"><h1>${s.name}</h1><div class="chips"><span class="chip ok">${IC.check} ${T('manage.added')}</span><span class="chip">${T('manage.isolated')}</span><span class="chip">${IC.leaf} ${T(audible(id) ? 'home.stPlaying' : open ? 'home.stOpen' : 'manage.closed')}</span></div></div>
+ <div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} ${T('home.open')}</button></div></div>
+ <section class="set"><h2>${T('manage.accounts')}</h2>${acctOpts(s)}<span class="note">${T('manage.accountsNote', { name: s.name })}</span></section>
+ <section class="set"><h2>${T('manage.memory')}</h2><div class="note">${T('manage.memoryNote')}</div><div><button class="btn" data-hib="${s.id}" ${open ? '' : 'disabled'}>${IC.leaf} ${T('manage.hibernate')}</button></div></section>
+ <section class="set"><h2>${T('manage.logins')}</h2><div class="note">${T('manage.loginsNote', { name: s.name })}</div><div class="row">${confirm === 'apagar:' + s.id ? `<button class="btn warn" data-clear="${s.id}">${IC.trash} ${T('manage.confirmClear')}</button><button class="btn" data-cancel>${T('manage.cancel')}</button>` : `<button class="btn" data-askclear="${s.id}">${IC.trash} ${T('manage.clear')}</button>`}</div></section>
+ <section class="set"><h2>${T('manage.remove')}</h2><div class="note">${T('manage.removeNote', { name: s.name })}</div><div class="row">${confirm === s.id ? `<button class="btn warn" data-rm="${s.id}">${IC.trash} ${T('manage.confirmRemove')}</button><button class="btn" data-cancel>${T('manage.cancel')}</button>` : `<button class="btn" data-ask="${s.id}">${IC.trash} ${T('manage.remove')}</button>`}</div></section></div>`;
 }
 function opts(name, list, cur, at) {
   return `<div class="seg" role="radiogroup" aria-label="${name}">${list.map(([v, l]) => `<button class="opt ${cur === v ? 'on' : ''}" role="radio" aria-checked="${cur === v}" data-${at}="${v}"><span class="dot">${IC.check}</span>${l}</button>`).join('')}</div>`;
 }
 function wvUI() {
-  if (wv.s === 'idle') return `<div><button class="btn" data-wv>Testar agora</button></div>`;
-  if (wv.s === 'run') return `<span class="note">Testando…</span>`;
-  if (wv.s === 'ok') return `<div><span class="chip ok">${IC.check} Pronto: Spotify, Deezer e Tidal podem tocar</span></div>`;
-  return `<div><span class="chip">Não foi possível preparar o Widevine</span></div><span class="note">${wv.msg || ''} Verifique a internet e abra o app de novo; o componente é baixado na primeira vez.</span>`;
+  if (wv.s === 'idle') return `<div><button class="btn" data-wv>${T('wv.test')}</button></div>`;
+  if (wv.s === 'run') return `<span class="note">${T('wv.testing')}</span>`;
+  if (wv.s === 'ok') return `<div><span class="chip ok">${IC.check} ${T('wv.ok')}</span></div>`;
+  return `<div><span class="chip">${T('wv.err')}</span></div><span class="note">${esc(wv.msg || '')} ${T('wv.errNote')}</span>`;
 }
+function pkgLabel(v) {
+  return String(v || 'AppImage').replace(' ou ', ` ${T('pkg.or')} `).replace('(arquitetura não validada)', T('pkg.unvalidated'));
+}
+const unk = v => (!v || v === 'desconhecido') ? T('set.unknown') : v;
 function setView() {
-  return `<div class="wrap"><h1>Ajustes</h1>
- <section class="set"><h2>Aparência</h2><div class="note">Escolha um tema pronto. A prévia mostra fundo, superfícies e acentos; a troca vale na hora para biblioteca, player e ajustes, e fica salva neste computador.</div>${themeCards()}</section>
- <section class="set"><h2>Economia de memória</h2><div class="note">Serviços fora de uso e sem tocar são fechados sozinhos e voltam quando você abrir. Ajuda em computadores mais simples.</div>${opts('Hibernar após', [['0', 'Nunca'], ['15', '15 min'], ['30', '30 min'], ['60', '1 hora']], String(st.hibMin), 'hmin')}</section>
- <section class="set"><h2>Áudio protegido (Widevine)</h2><div class="note">Necessário para tocar Spotify, Deezer e Tidal no Linux.</div>${wvUI()}</section>
- <section class="set"><h2>Teclas de mídia</h2><div class="note">Play, pausa e próxima faixa do teclado e da central do Linux funcionam sozinhos (MPRIS), com o serviço que estiver tocando.</div></section>
- <section class="set"><h2>Este Linux</h2><div class="note">${esc(info.linux?.name || 'Linux')} ${esc(info.linux?.version || '')} · ${esc(info.linux?.desktop || '')} · ${esc(info.linux?.sessionType || '')} · ${esc(info.linux?.arch || '')}</div><div class="note">Família ${esc(info.linux?.family || '')} · gerenciador ${esc(info.linux?.packageManager || '')} · pacote recomendado: <b>${esc(info.linux?.recommendedPackage || 'AppImage')}</b>${info.display ? ` · escala ${info.display.scaleFactor}x` : ''}</div>${(info.linux?.adjustments || []).map(a => `<div class="note">• ${esc(a)}</div>`).join('')}<div><button class="btn" data-diag>Copiar diagnóstico</button></div></section>
- <section class="set"><h2>Atualização</h2><div class="note">VibeMusic Hub ${info.version || ''} · Chromium ${info.chrome || ''} · Electron ${info.electron || ''}</div><div class="row"><button class="btn" data-upd>Verificar atualizações</button><button class="btn" data-upd-download>Baixar atualização verificada</button></div>${upd ? `<span class="note">${esc(upd)}</span>` : ''}</section>
- <section class="set"><h2>Guia</h2><div><button class="btn" data-tour="open">${IC.guide} Ver o guia de novo</button></div></section></div>`;
+  const L = info.linux || {};
+  const langs = [['auto', T('set.langAuto')], ['pt-BR', 'Português (Brasil)'], ['en', 'English']];
+  return `<div class="wrap"><h1>${T('set.title')}</h1>
+ <section class="set"><h2>${T('set.lang')}</h2><div class="note">${T('set.langNote')}</div>${opts(T('aria.lang'), langs, st.lang || 'auto', 'lang')}</section>
+ <section class="set"><h2>${T('set.look')}</h2><div class="note">${T('set.lookNote')}</div>${themeCards()}</section>
+ <section class="set"><h2>${T('set.mem')}</h2><div class="note">${T('set.memNote')}</div>${opts(T('aria.hibAfter'), [['0', T('set.never')], ['15', T('set.min', { n: 15 })], ['30', T('set.min', { n: 30 })], ['60', T('set.hour')]], String(st.hibMin), 'hmin')}</section>
+ <section class="set"><h2>${T('set.wv')}</h2><div class="note">${T('set.wvNote')}</div>${wvUI()}</section>
+ <section class="set"><h2>${T('set.keys')}</h2><div class="note">${T('set.keysNote')}</div></section>
+ <section class="set"><h2>${T('set.linux')}</h2><div class="note">${esc(L.name || 'Linux')} ${esc(L.version || '')} · ${esc(unk(L.desktop))} · ${esc(unk(L.sessionType))} · ${esc(L.arch || '')}</div><div class="note">${esc(T('set.family', { v: L.family || '' }))} · ${esc(T('set.pm', { v: unk(L.packageManager) }))} · ${T('set.pkg')} <b>${esc(pkgLabel(L.recommendedPackage))}</b>${info.display ? ` · ${esc(T('set.scale', { v: info.display.scaleFactor }))}` : ''}</div>${(L.adjustmentKeys || []).map(k => `<div class="note">• ${esc(T('adj.' + k))}</div>`).join('')}<div><button class="btn" data-diag>${T('set.diag')}</button></div></section>
+ <section class="set"><h2>${T('set.update')}</h2><div class="note">VibeMusic Hub ${info.version || ''} · Chromium ${info.chrome || ''} · Electron ${info.electron || ''}</div><div class="row"><button class="btn" data-upd>${T('set.check')}</button>${info.flatpak ? '' : `<button class="btn" data-upd-download>${T('set.download')}</button>`}</div>${upd ? `<span class="note">${esc(upd)}</span>` : ''}</section>
+ <section class="set"><h2>${T('set.guide')}</h2><div><button class="btn" data-tour="open">${IC.guide} ${T('set.guideAgain')}</button></div></section></div>`;
 }
 function main() {
   let h;
@@ -157,28 +190,28 @@ function main() {
 function qItems() {
   const t = q.trim().toLowerCase();
   const it = [
-    ...S.filter(isOn).map(s => ({ l: 'Abrir ' + s.name, go: 'svc:' + s.id, s })),
-    ...S.filter(s => !isOn(s)).map(s => ({ l: 'Adicionar ' + s.name, inst: s.id, s })),
-    { l: 'Início', go: 'home' }, { l: 'Meus arquivos', go: 'local' }, ...(st.local?.items || []).slice(0, 200).map(i => ({ l: 'Tocar ' + i.title, local: i.id })), { l: 'Ajustes', go: 'set' }, { l: 'Timer para dormir', ov: 'sl' }, { l: 'Pausar tudo', media: 'pause' },
-    ...THEME_API.THEMES.map(t => ({ l: 'Tema ' + t.name, theme: t.id }))
+    ...S.filter(isOn).map(s => ({ l: T('q.open', { name: s.name }), go: 'svc:' + s.id, s })),
+    ...S.filter(s => !isOn(s)).map(s => ({ l: T('q.add', { name: s.name }), inst: s.id, s })),
+    { l: T('nav.home'), go: 'home' }, { l: T('nav.local'), go: 'local' }, ...(st.local?.items || []).slice(0, 200).map(i => ({ l: T('q.play', { name: i.title }), local: i.id })), { l: T('nav.settings'), go: 'set' }, { l: T('nav.sleep'), ov: 'sl' }, { l: T('nav.pauseAll'), media: 'pause' },
+    ...THEME_API.THEMES.map(t => ({ l: T('q.theme', { name: themeName(t).name }), theme: t.id }))
   ];
   return it.filter(x => x.l.toLowerCase().includes(t));
 }
 function resHtml() {
   const L = qItems(); hl = Math.min(hl, Math.max(0, L.length - 1));
-  return L.map((x, i) => `<button class="nav ${i === hl ? 'hl' : ''}" data-qi="${i}">${x.s ? mono(x.s) : `<span class="ico">${IC.open}</span>`}<span class="lbl">${esc(x.l)}</span></button>`).join('') || '<p class="note">Nada encontrado.</p>';
+  return L.map((x, i) => `<button class="nav ${i === hl ? 'hl' : ''}" data-qi="${i}">${x.s ? mono(x.s) : `<span class="ico">${IC.open}</span>`}<span class="lbl">${esc(x.l)}</span></button>`).join('') || `<p class="note">${T('q.none')}</p>`;
 }
 function tourHtml() {
-  const T = [[null, 'Bem-vindo ao VibeMusic Hub', 'Todos os seus streamings de música em um só lugar, leve e feito para Linux.'], [IC.home, 'Seus serviços', 'Cada serviço fica na barra lateral, com login e sessão separados dos outros.'], [IC.plus, 'Adicione quantos quiser', 'Adicione Deezer, Spotify, YouTube Music e outros. Pode usar dois ou mais ao mesmo tempo.'], [IC.search, 'Vá a qualquer lugar', 'Aperte Ctrl+K para buscar serviços e ações, de qualquer tela.'], [IC.leaf, 'Leve no computador', 'Serviços parados dormem sozinhos, e o timer para dormir pausa a música na hora que você escolher.']];
-  const i = tour, t = T[i], last = i === T.length - 1;
-  return `<div class="dlg tour" role="dialog" aria-label="Guia do app"><div class="tc">${i === 0 ? logoSvg(92) : `<span class="ico big">${t[0]}</span>`}</div><h2 style="text-align:center">${t[1]}</h2><p class="muted" style="margin:0;text-align:center">${t[2]}</p><div class="stepdots" role="img" aria-label="Passo ${i + 1} de ${T.length}">${T.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div><div class="row" style="justify-content:space-between"><button class="btn" data-tour="${i ? 'prev' : 'skip'}">${i ? 'Voltar' : 'Pular guia'}</button><button class="btn pri" data-tour="${last ? 'skip' : 'next'}">${last ? 'Começar' : 'Próximo'}</button></div></div>`;
+  const P = [null, IC.home, IC.plus, IC.search, IC.leaf].map((ic, k) => [ic, T(`tour.${k + 1}t`), T(`tour.${k + 1}d`)]);
+  const i = tour, t = P[i], last = i === P.length - 1;
+  return `<div class="dlg tour" role="dialog" aria-label="${T('aria.tour')}"><div class="tc">${i === 0 ? logoSvg(92) : `<span class="ico big">${t[0]}</span>`}</div><h2 style="text-align:center">${t[1]}</h2><p class="muted" style="margin:0;text-align:center">${t[2]}</p><div class="stepdots" role="img" aria-label="${T('aria.step', { n: i + 1, total: P.length })}">${P.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div><div class="row" style="justify-content:space-between"><button class="btn" data-tour="${i ? 'prev' : 'skip'}">${T(i ? 'tour.back' : 'tour.skip')}</button><button class="btn pri" data-tour="${last ? 'skip' : 'next'}">${T(last ? 'tour.start' : 'tour.next')}</button></div></div>`;
 }
 function drawOv() {
   const o = $('ov'); o.classList.toggle('show', !!ov);
   if (!ov) { o.innerHTML = ''; return; }
-  if (ov === 'q') o.innerHTML = `<div class="dlg" role="dialog" aria-label="Ir para"><input class="q" id="qi" placeholder="Buscar serviço ou ação…" value="${q.replace(/"/g, '&quot;')}" autocomplete="off"><div class="res">${resHtml()}</div></div>`;
+  if (ov === 'q') o.innerHTML = `<div class="dlg" role="dialog" aria-label="${T('aria.goto')}"><input class="q" id="qi" placeholder="${T('q.placeholder')}" value="${q.replace(/"/g, '&quot;')}" autocomplete="off"><div class="res">${resHtml()}</div></div>`;
   else if (ov === 'tour') o.innerHTML = tourHtml();
-  else o.innerHTML = `<div class="dlg" role="dialog" aria-label="Timer para dormir"><h2>Timer para dormir</h2><div class="note">A música pausa sozinha quando o tempo acabar.</div><div class="seg" role="radiogroup" aria-label="Tempo">${[[0, 'Desligado'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hora']].map(([v, l]) => `<button class="opt ${sleepSel === v ? 'on' : ''}" role="radio" aria-checked="${sleepSel === v}" data-sl="${v}"><span class="dot">${IC.check}</span>${l}</button>`).join('')}</div><div><button class="btn" data-close>Fechar</button></div></div>`;
+  else o.innerHTML = `<div class="dlg" role="dialog" aria-label="${T('nav.sleep')}"><h2>${T('nav.sleep')}</h2><div class="note">${T('sleep.note')}</div><div class="seg" role="radiogroup" aria-label="${T('aria.time')}">${[[0, T('sleep.off')], [15, T('set.min', { n: 15 })], [30, T('set.min', { n: 30 })], [45, T('set.min', { n: 45 })], [60, T('set.hour')]].map(([v, l]) => `<button class="opt ${sleepSel === v ? 'on' : ''}" role="radio" aria-checked="${sleepSel === v}" data-sl="${v}"><span class="dot">${IC.check}</span>${l}</button>`).join('')}</div><div><button class="btn" data-close>${T('sleep.close')}</button></div></div>`;
 }
 function ovOpen(m) {
   if (m !== 'tour' && lay.mode === 'service') { view = 'home'; window.vmh.showShell(); draw(); }
@@ -245,13 +278,14 @@ document.addEventListener('click', e => {
   if ('cancel' in d) { confirm = null; return main(); }
   if (d.rm) { const id = d.rm; st.installed = st.installed.filter(x => x !== id); window.vmh.removeService(id); persist(); confirm = null; return go('home'); }
   if (d.acc) { const p = d.acc.split(':'); st.accSel[p[0]] = +p[1]; persist(); window.vmh.accountChanged(p[0]); return main(); }
-  if (d.addacc) { const A = st.accounts[d.addacc] = (st.accounts[d.addacc] || ['Pessoal']).slice(); A.push(['Trabalho', 'Família'][A.length - 1] || 'Conta ' + (A.length + 1)); st.accSel[d.addacc] = A.length - 1; persist(); window.vmh.accountChanged(d.addacc); return main(); }
+  if (d.addacc) { const A = st.accounts[d.addacc] = (st.accounts[d.addacc] || [T('acc.personal')]).slice(); A.push([T('acc.work'), T('acc.family')][A.length - 1] || T('acc.n', { n: A.length + 1 })); st.accSel[d.addacc] = A.length - 1; persist(); window.vmh.accountChanged(d.addacc); return main(); }
   if (d.theme) { setTheme(d.theme); return main(); }
+  if (d.lang) { setLang(d.lang); return; }
   if (d.hmin !== undefined) { st.hibMin = d.hmin; persist(); return main(); }
   if ('wv' in d) { wv = { s: 'run' }; main(); window.vmh.widevine().then(r => { wv = r.ok ? { s: 'ok' } : { s: 'err', msg: r.msg }; if (view === 'set') main(); }); return; }
-  if ('diag' in d) { navigator.clipboard?.writeText(JSON.stringify({ version: info.version, linux: info.linux, display: info.display }, null, 2)); upd = 'Diagnóstico copiado.'; return main(); }
-  if ('upd' in d) { upd = 'Verificando…'; main(); window.vmh.updateCheck().then(r => { upd = r.ok ? (r.hasUpdate ? `Versão ${r.latest} disponível (${r.asset?.name || r.package}).` : `Você já está na versão mais nova (${r.current}).`) : 'Não foi possível verificar: ' + r.msg; if (view === 'set') main(); }); return; }
-  if ('updDownload' in d) { upd = 'Baixando e conferindo SHA-256…'; main(); window.vmh.updateDownload().then(r => { upd = r.ok ? `Baixado e verificado: ${r.path}` : 'Atualização não baixada: ' + r.msg; if (view === 'set') main(); if (r.ok) window.vmh.openPath(r.path); }); return; }
+  if ('diag' in d) { navigator.clipboard?.writeText(JSON.stringify({ version: info.version, linux: info.linux, display: info.display }, null, 2)); upd = T('set.diagDone'); return main(); }
+  if ('upd' in d) { upd = T('upd.checking'); main(); window.vmh.updateCheck().then(r => { upd = r.ok ? (r.hasUpdate ? T('upd.available', { v: r.latest, pkg: r.asset?.name || (r.flatpak ? T('upd.flatpakPkg') : pkgLabel(r.package)) }) : T('upd.latest', { v: r.current })) : T('upd.fail', { msg: r.msg }); if (view === 'set') main(); }); return; }
+  if ('updDownload' in d) { upd = T('upd.downloading'); main(); window.vmh.updateDownload().then(r => { upd = r.ok ? T('upd.done', { path: r.path }) : T('upd.notDone', { msg: r.msg }); if (view === 'set') main(); if (r.ok) window.vmh.openPath(r.path); }); return; }
   if (handleLocalClick(d, b)) return;
 });
 document.addEventListener('input', e => { if (e.target.id === 'localQ') { localQ = e.target.value; const el = $('localList'); if (el) el.innerHTML = localListHtml(); return; } if (e.target.id === 'qi') { q = e.target.value; hl = 0; const r = document.querySelector('#ov .res'); if (r) r.innerHTML = resHtml(); } });
@@ -283,7 +317,7 @@ const localById = id => (st.local?.items || []).find(i => i.id === id);
 function addLocalItems(items) {
   const map = new Map((st.local.items || []).map(i => [i.path, i]));
   for (const item of items || []) map.set(item.path, { ...(map.get(item.path) || {}), ...item });
-  st.local.items = [...map.values()].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+  st.local.items = [...map.values()].sort((a, b) => a.title.localeCompare(b.title, LANG));
   persist();
   if (view === 'local' || view === 'home') main();
   side();
@@ -299,42 +333,42 @@ function filteredLocal() {
 }
 function localListHtml() {
   const items = filteredLocal();
-  if (!items.length) return `<div class="empty"><span class="ico big">${IC.folder}</span><b>Nenhum arquivo aqui ainda</b><span class="note">Adicione músicas/vídeos ou arraste arquivos para esta janela. Nada sai do seu computador.</span></div>`;
+  if (!items.length) return `<div class="empty"><span class="ico big">${IC.folder}</span><b>${T('local.empty')}</b><span class="note">${T('local.emptyNote')}</span></div>`;
   return items.map(i => `<div class="local-row ${i.id === currentLocalId ? 'on' : ''}">
     ${i.cover ? `<img class="cover" src="${i.cover}" alt="">` : `<span class="mono" style="background:${i.kind === 'video' ? '#7c3aed' : 'var(--accent)'}">${i.kind === 'video' ? IC.video : IC.music}</span>`}
-    <button class="local-main" data-local-play="${i.id}"><b>${esc(i.title)}</b><span>${esc([i.artist, i.album, i.kind === 'video' ? 'Vídeo' : 'Música'].filter(Boolean).join(' · '))}</span></button>
-    <button class="icon-btn ${st.local.favorites.includes(i.id) ? 'fav' : ''}" data-local-fav="${i.id}" aria-label="Favoritar">${IC.heart}</button>
-    <button class="icon-btn" data-local-queue="${i.id}" aria-label="Adicionar à fila">${IC.plus}</button>
-    <button class="icon-btn" data-local-remove="${i.id}" aria-label="Remover da biblioteca">${IC.trash}</button>
+    <button class="local-main" data-local-play="${i.id}"><b>${esc(i.title)}</b><span>${esc([i.artist, i.album, T(i.kind === 'video' ? 'local.video' : 'local.music')].filter(Boolean).join(' · '))}</span></button>
+    <button class="icon-btn ${st.local.favorites.includes(i.id) ? 'fav' : ''}" data-local-fav="${i.id}" aria-label="${T('local.fav')}">${IC.heart}</button>
+    <button class="icon-btn" data-local-queue="${i.id}" aria-label="${T('local.queue')}">${IC.plus}</button>
+    <button class="icon-btn" data-local-remove="${i.id}" aria-label="${T('local.remove')}">${IC.trash}</button>
   </div>`).join('');
 }
 function localView() {
-  const filters = [['all','Tudo'],['audio','Músicas'],['video','Vídeos'],['fav','Favoritos'],['recent','Recentes']];
-  return `<div class="wrap local-wrap"><div class="head"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div class="grow"><h1>Meus arquivos</h1><div class="note">Música e vídeo do PC, privados e sem upload. Arraste arquivos para cá.</div></div>
-  <div class="row"><button class="btn pri" data-local-pick="files">${IC.plus} Arquivos</button><button class="btn" data-local-pick="folder">${IC.folder} Pasta</button></div></div>
-  <input class="q local-search" id="localQ" placeholder="Buscar título, artista, álbum ou caminho…" value="${esc(localQ)}">
+  const filters = [['all',T('local.all')],['audio',T('local.songs')],['video',T('local.videos')],['fav',T('local.favs')],['recent',T('local.recent')]];
+  return `<div class="wrap local-wrap"><div class="head"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div class="grow"><h1>${T('nav.local')}</h1><div class="note">${T('local.note')}</div></div>
+  <div class="row"><button class="btn pri" data-local-pick="files">${IC.plus} ${T('local.files')}</button><button class="btn" data-local-pick="folder">${IC.folder} ${T('local.folder')}</button></div></div>
+  <input class="q local-search" id="localQ" placeholder="${T('local.search')}" value="${esc(localQ)}">
   <div class="seg">${filters.map(([v,l]) => `<button class="opt ${localFilter===v?'on':''}" data-local-filter="${v}"><span class="dot">${IC.check}</span>${l}</button>`).join('')}</div>
-  <section class="set"><h2>Biblioteca</h2><div id="localList" class="local-list">${localListHtml()}</div></section>
-  <section class="set"><h2>Fila e playlists</h2><div class="note">Fila atual: ${localQueue.length} item(ns). Repetir: ${esc(st.local.repeat)} · Aleatório: ${st.local.shuffle ? 'ligado' : 'desligado'}</div>
-  <div class="row"><input class="q grow-input" id="playlistName" placeholder="Nome da playlist"><button class="btn" data-playlist-create>Salvar fila como playlist</button></div>
-  ${(st.local.playlists || []).map((p,idx) => `<div class="row playlist-row"><b>${esc(p.name)}</b><span class="note">${p.items.length} item(ns)</span><button class="btn" data-playlist-play="${idx}">${IC.play} Tocar</button><button class="btn" data-playlist-delete="${idx}">${IC.trash} Excluir</button></div>`).join('') || '<span class="note">Nenhuma playlist ainda.</span>'}</section></div>`;
+  <section class="set"><h2>${T('local.library')}</h2><div id="localList" class="local-list">${localListHtml()}</div></section>
+  <section class="set"><h2>${T('local.queueTitle')}</h2><div class="note">${T('local.queueNote', { n: localQueue.length, repeat: T({ all: 'local.repAll', one: 'local.repOne' }[st.local.repeat] || 'local.repOff'), shuffle: T(st.local.shuffle ? 'local.on' : 'local.offShuffle') })}</div>
+  <div class="row"><input class="q grow-input" id="playlistName" placeholder="${T('local.plName')}"><button class="btn" data-playlist-create>${T('local.plSave')}</button></div>
+  ${(st.local.playlists || []).map((p,idx) => `<div class="row playlist-row"><b>${esc(p.name)}</b><span class="note">${T('local.items', { n: p.items.length })}</span><button class="btn" data-playlist-play="${idx}">${IC.play} ${T('local.play')}</button><button class="btn" data-playlist-delete="${idx}">${IC.trash} ${T('local.delete')}</button></div>`).join('') || `<span class="note">${T('local.noPl')}</span>`}</section></div>`;
 }
 function renderDock() {
   const dock = $('playerDock'); if (!dock) return;
   dock.innerHTML = `<video id="localMedia" playsinline></video>
-  <div class="dock-info"><b id="dockTitle">Nenhum arquivo</b><span id="dockSub">Escolha uma música ou vídeo local</span>
-  <div class="dock-progress"><span id="dockTime">0:00</span><input id="dockSeek" type="range" min="0" max="1000" value="0" aria-label="Posição"><span id="dockDur">0:00</span></div></div>
+  <div class="dock-info"><b id="dockTitle">${T('dock.none')}</b><span id="dockSub">${T('dock.pick')}</span>
+  <div class="dock-progress"><span id="dockTime">0:00</span><input id="dockSeek" type="range" min="0" max="1000" value="0" aria-label="${T('dock.pos')}"><span id="dockDur">0:00</span></div></div>
   <div class="dock-controls">
-    <button class="icon-btn" data-player="prev" aria-label="Anterior">${IC.prev}</button>
-    <button class="icon-btn main-play" data-player="toggle" aria-label="Tocar ou pausar">${IC.play}</button>
-    <button class="icon-btn" data-player="next" aria-label="Próxima">${IC.next}</button>
-    <button class="icon-btn" data-player="shuffle" aria-label="Aleatório">⇄</button>
-    <button class="icon-btn" data-player="repeat" aria-label="Repetir">↻</button>
-    <select id="dockRate" aria-label="Velocidade">${[0.5,0.75,1,1.25,1.5,2].map(r=>`<option value="${r}">${r}x</option>`).join('')}</select>
-    <input id="dockVolume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
-    <button class="icon-btn" data-player="pip" aria-label="Picture in picture">${IC.video}</button>
-    <button class="icon-btn" data-player="mini" aria-label="Miniplayer">${IC.expand}</button>
-    <button class="icon-btn" data-player="full" aria-label="Tela cheia">${IC.expand}</button>
+    <button class="icon-btn" data-player="prev" aria-label="${T('dock.prev')}">${IC.prev}</button>
+    <button class="icon-btn main-play" data-player="toggle" aria-label="${T('dock.toggle')}">${IC.play}</button>
+    <button class="icon-btn" data-player="next" aria-label="${T('dock.next')}">${IC.next}</button>
+    <button class="icon-btn" data-player="shuffle" aria-label="${T('dock.shuffle')}">⇄</button>
+    <button class="icon-btn" data-player="repeat" aria-label="${T('dock.repeat')}">↻</button>
+    <select id="dockRate" aria-label="${T('dock.rate')}">${[0.5,0.75,1,1.25,1.5,2].map(r=>`<option value="${r}">${r}x</option>`).join('')}</select>
+    <input id="dockVolume" type="range" min="0" max="1" step="0.01" value="1" aria-label="${T('dock.volume')}">
+    <button class="icon-btn" data-player="pip" aria-label="${T('dock.pip')}">${IC.video}</button>
+    <button class="icon-btn" data-player="mini" aria-label="${T('dock.mini')}">${IC.expand}</button>
+    <button class="icon-btn" data-player="full" aria-label="${T('dock.full')}">${IC.expand}</button>
   </div>`;
   const media = $('localMedia');
   media.volume = st.local?.volume ?? 1; media.playbackRate = st.local?.rate ?? 1;
@@ -344,7 +378,7 @@ function renderDock() {
   media.addEventListener('timeupdate', () => { updateDockTime(); if (Math.floor(media.currentTime) % 5 === 0) saveResume(false); });
   media.addEventListener('loadedmetadata', () => { const item = localById(currentLocalId); if (item) { item.duration = media.duration; persist(); } updateDockTime(); });
   media.addEventListener('ended', () => nextLocal(false));
-  media.addEventListener('error', () => { $('dockSub').textContent = 'Formato/codec não suportado pelo Chromium; tente MP4/WebM/MP3/FLAC/Opus.'; });
+  media.addEventListener('error', () => { $('dockSub').textContent = T('dock.codec'); });
   $('dockSeek').addEventListener('input', e => { if (media.duration) media.currentTime = media.duration * Number(e.target.value) / 1000; });
   $('dockVolume').addEventListener('input', e => { media.volume = Number(e.target.value); st.local.volume = media.volume; persist(); });
   $('dockRate').addEventListener('change', e => { media.playbackRate = Number(e.target.value); st.local.rate = media.playbackRate; persist(); });
@@ -380,7 +414,7 @@ async function playLocal(id, queueIds) {
   st.local.recents = [id, ...(st.local.recents || []).filter(x => x !== id)].slice(0, 100);
   const url = await window.vmh.localUrl(item.path);
   const media = $('localMedia');
-  if (!url || !media) { upd = 'Arquivo não encontrado ou não autorizado.'; return; }
+  if (!url || !media) { upd = T('local.notFound'); return; }
   media.querySelectorAll('track').forEach(t => t.remove());
   if (subtitleUrl) URL.revokeObjectURL(subtitleUrl);
   media.src = url;
@@ -389,19 +423,19 @@ async function playLocal(id, queueIds) {
   media.addEventListener('loadedmetadata', function once() { media.removeEventListener('loadedmetadata', once); if (resume > 5 && resume < media.duration - 10) media.currentTime = resume; });
   if (item.subtitles?.length) {
     const vtt = await window.vmh.localSubtitle(item.subtitles[0]);
-    if (vtt) { subtitleUrl = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })); const track = document.createElement('track'); track.kind = 'subtitles'; track.label = 'Legenda local'; track.srclang = 'pt'; track.src = subtitleUrl; track.default = true; media.appendChild(track); }
+    if (vtt) { subtitleUrl = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })); const track = document.createElement('track'); track.kind = 'subtitles'; track.label = T('local.subtitle'); track.srclang = LANG === 'en' ? 'en' : 'pt'; track.src = subtitleUrl; track.default = true; media.appendChild(track); }
   }
   persist(); updateDock();
   if (view === 'local') main();
   try { await media.play(); } catch {}
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: item.title, artist: item.artist || 'Arquivo local', album: item.album || 'VibeMusic Hub', artwork: item.cover ? [{ src: item.cover }] : [] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: item.title, artist: item.artist || T('local.localFile'), album: item.album || 'VibeMusic Hub', artwork: item.cover ? [{ src: item.cover }] : [] });
     navigator.mediaSession.setActionHandler('play', () => media.play());
     navigator.mediaSession.setActionHandler('pause', () => media.pause());
     navigator.mediaSession.setActionHandler('nexttrack', () => nextLocal(true));
     navigator.mediaSession.setActionHandler('previoustrack', () => prevLocal());
   }
-  window.vmh.notify({ title: item.title, body: item.artist || 'Tocando arquivo local' });
+  window.vmh.notify({ title: item.title, body: item.artist || T('local.playingLocal') });
 }
 function pauseLocal() { const m = $('localMedia'); if (m && !m.paused) m.pause(); }
 function nextLocal(manual) {
@@ -426,7 +460,7 @@ function handleLocalClick(d, b) {
   if (d.localFav) { const id = d.localFav; st.local.favorites = st.local.favorites.includes(id) ? st.local.favorites.filter(x => x !== id) : [...st.local.favorites, id]; persist(); main(); return true; }
   if (d.localQueue) { if (!localQueue.includes(d.localQueue)) localQueue.push(d.localQueue); st.local.queue = localQueue; persist(); main(); return true; }
   if (d.localRemove) { st.local.items = st.local.items.filter(i => i.id !== d.localRemove); localQueue = localQueue.filter(x => x !== d.localRemove); persist(); main(); return true; }
-  if ('playlistCreate' in d) { const name = $('playlistName')?.value.trim() || 'Playlist ' + ((st.local.playlists.length || 0) + 1); st.local.playlists.push({ name, items: [...localQueue] }); persist(); main(); return true; }
+  if ('playlistCreate' in d) { const name = $('playlistName')?.value.trim() || T('local.plDefault', { n: (st.local.playlists.length || 0) + 1 }); st.local.playlists.push({ name, items: [...localQueue] }); persist(); main(); return true; }
   if (d.playlistPlay !== undefined) { const p = st.local.playlists[+d.playlistPlay]; if (p?.items.length) playLocal(p.items[0], p.items); return true; }
   if (d.playlistDelete !== undefined) { st.local.playlists.splice(+d.playlistDelete, 1); persist(); main(); return true; }
   if (d.player) {
@@ -455,6 +489,7 @@ document.addEventListener('drop', async e => {
 (async () => {
   const init = await window.vmh.init();
   S = init.services; st = init.state; info = init;
+  st.lang = I18N.normalizePref(st.lang); LANG = info.lang || I18N.resolveLang(st.lang, navigator.languages); applyLangStatic();
   st.accSel = st.accSel || {}; st.accounts = st.accounts || {};
   st.local = Object.assign({ items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false }, st.local || {});
   localQueue = st.local.queue || [];

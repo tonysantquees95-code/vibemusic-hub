@@ -12,6 +12,7 @@ const { scanPaths, describeFile, kindOf, isSubtitle, srtToVtt } = require('./loc
 const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDownload } = require('./update');
 const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
 const { pedidoDeTocar, urlDeBusca, TOCAR_PRIMEIRO } = require('./tocar');
+const I18N = require('./i18n');
 const { LEITURA, comandoJs, aplicarEscuro, prepararServico } = require('./player');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -40,6 +41,10 @@ const SIDEBAR_W = 260, SIDEBAR_RAIL = 84, RAIL_BREAKPOINT = 1040;
 let win, shellView, activeId = null;
 const views = new Map();          // 'serviceId:contaIndex' -> WebContentsView
 let state = null;                 // preferências salvas
+// Idioma: 'auto' segue o sistema (português se o Linux estiver em português, inglês nos outros casos).
+const systemLocales = () => { try { return app.getPreferredSystemLanguages?.().length ? app.getPreferredSystemLanguages() : [app.getLocale()]; } catch { return [process.env.LANG || '']; } };
+const lang = () => I18N.resolveLang(state?.lang, systemLocales());
+const tr = (k, v) => I18N.t(lang(), k, v);
 let layout = { sidebar: SIDEBAR_W, player: 0 };
 let sleepTimer = null;
 let tray = null;
@@ -51,10 +56,11 @@ const pedidoInicial = pedidoDeTocar(process.argv);
 // ---------- preferências ----------
 const stateFile = () => path.join(app.getPath('userData'), 'vibemusic-state.json');
 function loadState() {
-  const def = { installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
+  const def = { lang: 'auto', installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
   try {
     const loaded = Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8')));
     loaded.theme = normalizeTheme(loaded.theme);
+    loaded.lang = I18N.normalizePref(loaded.lang);
     loaded.local = Object.assign(def.local, loaded.local || {});
     for (const item of loaded.local.items || []) if (item && item.path && kindOf(item.path)) approvedMedia.add(path.resolve(item.path));
     return loaded;
@@ -259,17 +265,21 @@ function notifyShell() {
   shellView.webContents.send('runtime', { active, activeId: activeId ? activeId.split(':')[0] : null });
 }
 
+function trayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: tr('tray.open'), click: () => { win?.show(); win?.focus(); } },
+    { label: tr('tray.pause'), click: () => { pauseEverything(); shellView?.webContents.send('pause-local'); } },
+    { type: 'separator' },
+    { label: tr('tray.quit'), click: () => app.quit() },
+  ]));
+}
 function createTray() {
   if (tray || process.platform !== 'linux' || !LINUX.support.tray) return;
   try {
     tray = new Tray(path.join(__dirname, '..', 'build', 'icon.png'));
     tray.setToolTip('VibeMusic Hub');
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Abrir VibeMusic Hub', click: () => { win?.show(); win?.focus(); } },
-      { label: 'Pausar tudo', click: () => { pauseEverything(); shellView?.webContents.send('pause-local'); } },
-      { type: 'separator' },
-      { label: 'Sair', click: () => app.quit() },
-    ]));
+    trayMenu();
     tray.on('click', () => { if (!win) return; win.isVisible() ? win.hide() : (win.show(), win.focus()); });
   } catch (e) { console.error('Bandeja indisponível:', e.message); tray = null; }
 }
@@ -318,7 +328,7 @@ async function atualizarMini() {
     if (!mini) criarMini();
     if (mini.webContents.isLoading()) return;
     const svc = SERVICES.find(s => s.id === atual.key.split(':')[0]);
-    mini.webContents.send('mini-estado', { title: atual.title, artist: atual.artist, art: atual.art, playing: atual.playing, service: svc.name, colors: miniCores() });
+    mini.webContents.send('mini-estado', { title: atual.title, artist: atual.artist, art: atual.art, playing: atual.playing, service: svc.name, colors: miniCores(), lang: lang() });
     if (!mini.isVisible()) mini.showInactive();
   } finally { lendo = false; }
 }
@@ -338,17 +348,17 @@ ipcMain.on('mini-cmd', (e, cmd) => {
 setInterval(atualizarMini, 1000);
 
 // ---------- IPC ----------
-ipcMain.handle('init', () => ({ services: SERVICES, state, version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron, linux: LINUX, display: (() => { try { const d = screen.getPrimaryDisplay(); return { scaleFactor: d.scaleFactor, size: d.size }; } catch { return null; } })(), pendingOpen: approveItems(scanPaths(pendingOpenPaths)) }));
+ipcMain.handle('init', () => ({ services: SERVICES, state, lang: lang(), flatpak: Boolean(FLATPAK_ID), version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron, linux: LINUX, display: (() => { try { const d = screen.getPrimaryDisplay(); return { scaleFactor: d.scaleFactor, size: d.size }; } catch { return null; } })(), pendingOpen: approveItems(scanPaths(pendingOpenPaths)) }));
 ipcMain.handle('widevine', async () => {
   try {
     const { components } = require('electron');
-    if (!components || !components.whenReady) return { ok: false, msg: 'Este Electron não inclui o Widevine.' };
+    if (!components || !components.whenReady) return { ok: false, msg: tr('wv.noWidevine') };
     await components.whenReady();
     return { ok: true, status: JSON.stringify(components.status ? components.status() : {}) };
   } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
 });
 ipcMain.handle('save', (_e, patch) => {
-  const allowed = ['installed', 'accounts', 'accSel', 'theme', 'flags', 'tourDone', 'hibMin', 'lastService', 'local'];
+  const allowed = ['lang', 'installed', 'accounts', 'accSel', 'theme', 'flags', 'tourDone', 'hibMin', 'lastService', 'local'];
   const clean = {};
   for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) clean[key] = patch[key];
   if (clean.local) {
@@ -356,9 +366,11 @@ ipcMain.handle('save', (_e, patch) => {
     for (const item of clean.local.items) approvedMedia.add(path.resolve(item.path));
   }
   if (Object.prototype.hasOwnProperty.call(clean, 'theme')) clean.theme = normalizeTheme(clean.theme);
+  if (Object.prototype.hasOwnProperty.call(clean, 'lang')) clean.lang = I18N.normalizePref(clean.lang);
   Object.assign(state, clean); patch = clean;
   if (patch.theme) { nativeTheme.themeSource = nativeThemeSource(patch.theme); retemarServicos(); if (win && !win.isDestroyed()) win.setBackgroundColor(themeById(patch.theme).colors.bg); }
-  saveState(); return true;
+  if (Object.prototype.hasOwnProperty.call(patch, 'lang')) trayMenu();
+  saveState(); return { ok: true, lang: lang() };
 });
 ipcMain.on('show-service', (_e, id) => showService(id));
 ipcMain.on('show-shell', () => showShell());
@@ -394,11 +406,11 @@ ipcMain.on('notify', (_e, t) => { if (state.flags.notif && !state.flags.dnd && N
 
 ipcMain.handle('local-pick', async (_e, mode) => {
   const filters = [
-    { name: 'Música e vídeo', extensions: ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'webm', 'mp4', 'm4v', 'ogv', 'mov', 'mkv'] },
-    { name: 'Todos os arquivos', extensions: ['*'] },
+    { name: tr('dlg.media'), extensions: ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'webm', 'mp4', 'm4v', 'ogv', 'mov', 'mkv'] },
+    { name: tr('dlg.all'), extensions: ['*'] },
   ];
   const result = await dialog.showOpenDialog(win, {
-    title: mode === 'folder' ? 'Adicionar pasta de música/vídeo' : 'Adicionar músicas e vídeos',
+    title: tr(mode === 'folder' ? 'dlg.folder' : 'dlg.files'),
     properties: mode === 'folder' ? ['openDirectory', 'multiSelections'] : ['openFile', 'multiSelections'],
     filters,
   });
@@ -422,44 +434,44 @@ ipcMain.on('local-playing', () => pauseEverything());
 
 async function latestRelease() {
   const res = await fetch('https://api.github.com/repos/tonysantquees95-code/vibemusic-hub/releases/latest', { headers: { 'User-Agent': 'VibeMusic-Hub', Accept: 'application/vnd.github+json' } });
-  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('upd.github', { status: res.status }));
   return res.json();
 }
 ipcMain.handle('update-check', async () => {
   try {
     const rel = await latestRelease();
-    if (FLATPAK_ID) return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: 'Flatpak (pela loja de apps)' };
+    if (FLATPAK_ID) return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: 'Flatpak', flatpak: true };
     const asset = assetFor(rel, LINUX.family);
     return { ok: true, current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/, ''), hasUpdate: compareVersions(rel.tag_name, app.getVersion()) > 0, asset: asset ? { name: asset.name, size: asset.size } : null, url: rel.html_url, notes: String(rel.body || '').slice(0, 4000), package: LINUX.recommendedPackage };
   } catch (e) { return { ok: false, msg: e.message }; }
 });
 ipcMain.handle('update-download', async () => {
   // No Flatpak quem atualiza é a loja de apps (Flathub); baixar .deb/AppImage aqui não serviria.
-  if (FLATPAK_ID) return { ok: false, msg: 'no Flatpak, a atualização chega pela loja de apps (Central de Programas, GNOME Software ou Discover).' };
+  if (FLATPAK_ID) return { ok: false, msg: tr('upd.flatpak') };
   try {
     const rel = await latestRelease();
     const asset = assetFor(rel, LINUX.family);
     const sumsAsset = (rel.assets || []).find(a => /^SHA256SUMS(\.txt)?$/i.test(a.name));
-    if (!asset || !sumsAsset) throw new Error('Release sem pacote para esta distro ou sem SHA256SUMS.');
-    if (!isTrustedGithubDownload(asset.browser_download_url) || !isTrustedGithubDownload(sumsAsset.browser_download_url)) throw new Error('Endereço de download não confiável.');
+    if (!asset || !sumsAsset) throw new Error(tr('upd.noAsset'));
+    if (!isTrustedGithubDownload(asset.browser_download_url) || !isTrustedGithubDownload(sumsAsset.browser_download_url)) throw new Error(tr('upd.untrusted'));
     const sums = parseChecksums(await (await fetch(sumsAsset.browser_download_url)).text());
     const expected = sums[asset.name];
-    if (!expected) throw new Error('Checksum do pacote não encontrado.');
+    if (!expected) throw new Error(tr('upd.noSum'));
     const dest = path.join(app.getPath('downloads'), path.basename(asset.name));
     const res = await fetch(asset.browser_download_url);
-    if (!res.ok || !res.body) throw new Error(`Download falhou (${res.status}).`);
+    if (!res.ok || !res.body) throw new Error(tr('upd.dlFail', { status: res.status }));
     const out = fs.createWriteStream(dest);
     for await (const chunk of res.body) out.write(chunk);
     await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
     const actual = await sha256File(dest);
-    if (actual !== expected) { await fs.promises.unlink(dest).catch(() => {}); throw new Error('SHA-256 não confere; arquivo apagado.'); }
+    if (actual !== expected) { await fs.promises.unlink(dest).catch(() => {}); throw new Error(tr('upd.badSum')); }
     return { ok: true, path: dest, name: asset.name, sha256: actual };
   } catch (e) { return { ok: false, msg: e.message }; }
 });
 ipcMain.handle('open-path', async (_e, file) => {
   const downloads = path.resolve(app.getPath('downloads'));
   const resolved = path.resolve(String(file || ''));
-  if (!resolved.startsWith(downloads + path.sep)) return 'Caminho não autorizado.';
+  if (!resolved.startsWith(downloads + path.sep)) return tr('upd.badPath');
   return shell.openPath(resolved);
 });
 

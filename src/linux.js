@@ -73,15 +73,15 @@ function detectLinux(input = {}) {
   const packageManager = packageManagerFor(family, exists);
   const isAppImage = Boolean(env.APPIMAGE);
   const isFlatpak = Boolean(env.FLATPAK_ID) || exists('/.flatpak-info');
-  const adjustments = [];
-  if (sessionType === 'wayland') adjustments.push('Wayland: decoração e escala nativas; bandeja depende do ambiente.');
-  if (sessionType === 'x11') adjustments.push('X11: bandeja, teclas de mídia e miniplayer sempre no topo disponíveis quando o ambiente permite.');
-  if (/cinnamon/i.test(desktop)) adjustments.push('Cinnamon: tema do sistema, MPRIS e bandeja priorizados.');
-  if (/gnome/i.test(desktop)) adjustments.push('GNOME: notificações/MPRIS priorizados; bandeja pode exigir extensão.');
-  if (/kde|plasma/i.test(desktop)) adjustments.push('KDE Plasma: bandeja, MPRIS e tema do sistema priorizados.');
-  if (isAppImage) adjustments.push('AppImage: atualização baixando o novo AppImage e conferindo SHA-256.');
-  if (isFlatpak) adjustments.push('Flatpak detectado: acesso a arquivos segue as permissões do portal/sandbox.');
-  if (arch === 'arm64') adjustments.push('ARM64 detectado: pacotes desta candidata ainda precisam de validação/publicação própria.');
+  const adjustments = [], adjustmentKeys = [];
+  if (sessionType === 'wayland') adjustmentKeys.push('wayland'), adjustments.push('Wayland: decoração e escala nativas; bandeja depende do ambiente.');
+  if (sessionType === 'x11') adjustmentKeys.push('x11'), adjustments.push('X11: bandeja, teclas de mídia e miniplayer sempre no topo disponíveis quando o ambiente permite.');
+  if (/cinnamon/i.test(desktop)) adjustmentKeys.push('cinnamon'), adjustments.push('Cinnamon: tema do sistema, MPRIS e bandeja priorizados.');
+  if (/gnome/i.test(desktop)) adjustmentKeys.push('gnome'), adjustments.push('GNOME: notificações/MPRIS priorizados; bandeja pode exigir extensão.');
+  if (/kde|plasma/i.test(desktop)) adjustmentKeys.push('kde'), adjustments.push('KDE Plasma: bandeja, MPRIS e tema do sistema priorizados.');
+  if (isAppImage) adjustmentKeys.push('appimage'), adjustments.push('AppImage: atualização baixando o novo AppImage e conferindo SHA-256.');
+  if (isFlatpak) adjustmentKeys.push('flatpak'), adjustments.push('Flatpak detectado: acesso a arquivos segue as permissões do portal/sandbox.');
+  if (arch === 'arm64') adjustmentKeys.push('arm64'), adjustments.push('ARM64 detectado: pacotes desta candidata ainda precisam de validação/publicação própria.');
   return {
     id,
     name: os.PRETTY_NAME || os.NAME || 'Linux',
@@ -96,6 +96,7 @@ function detectLinux(input = {}) {
     isAppImage,
     isFlatpak,
     adjustments,
+    adjustmentKeys,
     support: {
       deb: family === 'debian' && (arch === 'x64' || arch === 'arm64'),
       rpm: (family === 'fedora' || family === 'suse') && (arch === 'x64' || arch === 'arm64'),

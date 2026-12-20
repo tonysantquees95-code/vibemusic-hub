@@ -1,6 +1,6 @@
 # VibeMusic Hub no Flathub
 
-Situação em 2026-12-18. Regras conferidas em docs.flathub.org (Requirements, Submission, MetaInfo guidelines e Quality guidelines).
+Situação em 2026-12-20. Regras conferidas em docs.flathub.org (Requirements, Submission, MetaInfo guidelines e Quality guidelines).
 
 ## O que já está pronto neste repositório
 
@@ -16,7 +16,7 @@ Situação em 2026-12-18. Regras conferidas em docs.flathub.org (Requirements, S
 
 ## O que ainda impede o envio
 
-1. **Interface em inglês.** O Flathub exige a interface completa em inglês. Hoje ela só existe em português. A ficha já avisa isso, mas o pedido tende a ser recusado sem a tradução.
+1. **Interface em inglês (resolvido na 0.3.0).** A interface agora está em inglês e português, com o ajuste de Idioma (o automático segue o Linux). Falta criar a tag v0.3.0 para a versão sair.
 2. **Capturas de tela.** As atuais servem para validar a ficha, mas estão em português, mostram arquivos de teste, não têm a borda da janela e passam de 1000x700. Depois da tradução, tirar 3 a 5 capturas novas no Linux Mint, com a borda da janela, sem maximizar, em até 1000x700, com conteúdo de verdade, e trocar os links na ficha (sempre apontando para uma tag, nunca para `main`).
 3. **Uso de IA.** Quase todo o app foi feito com IA. O Flathub aceita se for declarado, mas os revisores podem recusar pela quantidade.
 4. **Histórico curto.** O repositório existe desde 2026-12-09. O Flathub pede histórico de desenvolvimento e versões regulares; algumas semanas a mais de versões ajudam.
