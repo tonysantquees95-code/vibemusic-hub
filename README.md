@@ -1,5 +1,10 @@
 # VibeMusic Hub
 
+[![GitHub stars](https://img.shields.io/github/stars/tonysantquees95-code/vibemusic-hub?style=social)](https://github.com/tonysantquees95-code/vibemusic-hub/stargazers)
+
+⭐ **Curtiu? Deixe uma estrela neste repositório — ajuda muito a Vetorial Tech!**
+
+
 **Streamings oficiais e seus arquivos de música/vídeo em um só lugar, feito para Linux pela Vetorial Tech.**
 
 Deezer, Spotify, YouTube Music, Tidal, Amazon Music, Apple Music, SoundCloud e Qobuz abrem dentro do app, cada um com login e sessão separados — inclusive várias contas do mesmo serviço. Na mesma janela, a biblioteca local toca músicas e vídeos do PC, com fila, playlists, favoritos, recentes, busca, legendas `.srt/.vtt`, miniplayer/PiP e retomada de onde parou.
