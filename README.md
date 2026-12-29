@@ -2,7 +2,13 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/tonysantquees95-code/vibemusic-hub?style=social)](https://github.com/tonysantquees95-code/vibemusic-hub/stargazers)
 
-⭐ **Curtiu? Deixe uma estrela neste repositório — ajuda muito a Vetorial Tech!**
+⭐ **Curtiu? Deixe uma estrela!** Sou o Toni, desenvolvedor vibecode solo da Vetorial Tech — cada estrela ajuda a divulgar meu trabalho e meus projetos. Obrigado!
+
+⭐ **Liked it? Leave a star!** I'm Toni, a solo vibecode developer behind Vetorial Tech — every star helps spread the word about my work and projects. Thank you!
+
+## English
+
+Official streaming services and your local music/video files in one place, made for Linux by Vetorial Tech.
 
 
 **Streamings oficiais e seus arquivos de música/vídeo em um só lugar, feito para Linux pela Vetorial Tech.**
