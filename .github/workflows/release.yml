@@ -1,23 +1,84 @@
----
 name: Gerar instaladores
+
+# Publicação automática: subiu a "version" do package.json e entrou na main, a release vX.Y.Z sai sozinha.
+# Ninguém cria release nem etiqueta à mão. O app encontra a versão nova em Ajustes › Verificar atualização.
+# Para lançar: 1) nova "version" no package.json (e no package-lock.json); 2) notas em docs/release-notes-X.Y.Z.md; 3) juntar na main.
+# Mudança só de documentação, teste ou workflow não gera versão. Mudança em src/ ou build/ sem subir a versão reprova já no PR.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    tags: ['v*'] # reserva: etiqueta criada à mão ainda funciona e não duplica
+    paths: ['src/**', 'build/**', 'test/**', 'package.json', 'package-lock.json', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['src/**', 'build/**', 'test/**', 'package.json', 'package-lock.json', '.github/workflows/release.yml']
   workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
+# Uma publicação por vez (main e etiqueta na mesma fila), para a mesma versão nunca sair duas vezes.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'publicar' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  linux:
+  versao:
     runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.v.outputs.versao }}
+      publicar: ${{ steps.v.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Ver se esta versão já saiu
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENTO: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          versao="$(node -p 'require("./package.json").version')"
+          trava="$(node -p 'require("./package-lock.json").version')"
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          [ "$versao" = "$trava" ] || { echo "::error::package.json está em $versao e package-lock.json em $trava. Deixe os dois iguais."; exit 1; }
+          case "$REF" in
+            refs/tags/*) [ "${REF#refs/tags/}" = "v$versao" ] || { echo "::error::A etiqueta ${REF#refs/tags/} não bate com a versão $versao do package.json."; exit 1; } ;;
+          esac
+          saiu="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"v$versao\" and (.draft | not)) | .assets[].name] | index(\"vibemusic-hub.deb\") != null")"
+          if [ "$saiu" = "true" ]; then
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+            if git rev-parse -q --verify "refs/tags/v$versao" >/dev/null && ! git diff --quiet "v$versao" HEAD -- src build; then
+              echo "::error::O app mudou (src/ ou build/), mas a versão $versao já saiu. Suba a versão no package.json e escreva docs/release-notes-X.Y.Z.md."
+              exit 1
+            fi
+            echo "A versão $versao já está publicada e o app não mudou: nada a lançar."
+            exit 0
+          fi
+          test -s "docs/release-notes-$versao.md" || { echo "::error::Faltam as notas em docs/release-notes-$versao.md"; exit 1; }
+          case "$EVENTO:$REF" in
+            pull_request:*) echo "publicar=false" >> "$GITHUB_OUTPUT"; echo "A versão $versao sai sozinha quando este PR entrar na main." ;;
+            *:refs/heads/main|*:refs/tags/v*) echo "publicar=true" >> "$GITHUB_OUTPUT"; echo "A versão $versao vai ser publicada." ;;
+            *) echo "publicar=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  linux:
+    needs: versao
+    if: github.event_name == 'pull_request' || needs.versao.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSAO: ${{ needs.versao.outputs.versao }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: sudo apt-get update && sudo apt-get install -y rpm xvfb
       - run: npm ci --no-audit --no-fund
       - run: node node_modules/electron/install.js
-      - run: npm run check
+      - name: Testes
+        run: npm run check
       - run: npx electron-builder --linux AppImage deb rpm --publish never
       - name: Nomes simples, latest-linux.yml e checksums
         run: |
@@ -39,21 +100,50 @@ jobs:
           sha256sum vibemusic-hub.deb vibemusic-hub.rpm vibemusic-hub.AppImage > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cat latest-linux.yml
-      - name: Notas da versão da etiqueta
-        id: notas
-        env:
-          TAG: ${{ github.ref_name }}
+      - name: Instalar o .deb e abrir o app (só publica se abrir)
         run: |
-          arquivo="docs/release-notes-${TAG#v}.md"
-          test -f "$arquivo" || { echo "Faltam as notas em $arquivo"; exit 1; }
-          echo "arquivo=$arquivo" >> "$GITHUB_OUTPUT"
-      - uses: softprops/action-gh-release@v2
+          [ "$(dpkg-deb -f dist/vibemusic-hub.deb Version)" = "$VERSAO" ] || { echo "::error::O .deb não saiu na versão $VERSAO"; exit 1; }
+          sudo apt-get install -y ./dist/vibemusic-hub.deb
+          codigo=0
+          timeout 25 xvfb-run -a vibemusic-hub --no-sandbox > /tmp/app.log 2>&1 || codigo=$?
+          tail -n 30 /tmp/app.log
+          # 124 = continuou aberto até o tempo acabar, que é o esperado
+          [ "$codigo" = "124" ] || { echo "::error::O app instalado fechou sozinho (código $codigo)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: needs.versao.outputs.publicar == 'true'
         with:
-          name: VibeMusic Hub ${{ github.ref_name }}
-          body_path: ${{ steps.notas.outputs.arquivo }}
-          files: |
+          name: vibemusic-linux
+          path: |
             dist/vibemusic-hub.deb
             dist/vibemusic-hub.rpm
             dist/vibemusic-hub.AppImage
             dist/latest-linux.yml
             dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publicar:
+    needs: [versao, linux]
+    if: needs.versao.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vibemusic-linux
+          path: pacote
+      - name: Publicar a release vX.Y.Z
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.versao.outputs.versao }}
+        run: |
+          notas="docs/release-notes-${TAG#v}.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # alguém criou a release à mão: só completa com os instaladores
+            gh release upload "$TAG" pacote/* --clobber
+            gh release edit "$TAG" --title "VibeMusic Hub $TAG" --notes-file "$notas"
+          else
+            gh release create "$TAG" pacote/* --target "$GITHUB_SHA" --title "VibeMusic Hub $TAG" --notes-file "$notas"
+          fi
