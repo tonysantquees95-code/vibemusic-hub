@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('vmh', {
   removeService: (id) => ipcRenderer.send('remove-service', id),
   clearSessions: (id) => ipcRenderer.invoke('clear-sessions', id),
   accountChanged: (id) => ipcRenderer.send('account-changed', id),
+  player: (cmd) => ipcRenderer.send('player-cmd', cmd),
+  dockHeight: (h) => ipcRenderer.send('barra-altura', h),
   media: (cmd) => ipcRenderer.send('media', cmd),
   sleep: (min) => ipcRenderer.send('sleep', min),
   openExternal: (url) => ipcRenderer.send('open-external', url),
