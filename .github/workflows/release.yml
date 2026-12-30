@@ -28,7 +28,7 @@ jobs:
       versao: ${{ steps.v.outputs.versao }}
       publicar: ${{ steps.v.outputs.publicar }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Ver se esta versão já saiu
@@ -70,7 +70,7 @@ jobs:
     env:
       VERSAO: ${{ needs.versao.outputs.versao }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -129,7 +129,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: vibemusic-linux
