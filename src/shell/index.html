@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' vmh-media: blob:; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' vmh-media: blob:; script-src 'self'">
 <title>VibeMusic Hub</title>
 <link rel="stylesheet" href="shell.css">
 </head>
@@ -22,8 +22,11 @@
   <button class="nav" id="navSet"></button>
  </aside>
  <main id="main"></main>
+ <div class="dockrow" id="dockRow">
+  <section id="nowBar" class="player-dock now-bar hide" aria-label="Tocando agora"></section>
+  <section id="playerDock" class="player-dock hide" aria-label="Player local"></section>
+ </div>
 </div>
-<section id="playerDock" class="player-dock hide" aria-label="Player local"></section>
 <div class="ov" id="ov"></div>
 <script src="../themes.js"></script>
 <script src="../i18n.js"></script>

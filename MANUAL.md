@@ -13,6 +13,7 @@
 ## Player local
 - Arquivos/pastas por diálogo, arrastar e soltar ou associação do sistema.
 - Biblioteca, busca, favoritos, recentes, fila, playlists, shuffle/repeat, velocidade, volume, resume, fullscreen, PiP e miniplayer sempre no topo.
+- Player no rodapé em todas as telas do app; ao passar para outro programa, um mini player flutuante mostra a música.
 - Legendas externas `.srt/.vtt` com o mesmo nome do vídeo.
 - Metadados/capas ID3 e FLAC; demais formatos usam nome do arquivo.
 - O renderer não recebe caminho livre: o main emite token temporário `vmh-media://` só para arquivo aprovado pelo usuário.

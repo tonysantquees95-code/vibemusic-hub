@@ -13,7 +13,7 @@ const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDo
 const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
 const { pedidoDeTocar, urlDeBusca, TOCAR_PRIMEIRO } = require('./tocar');
 const I18N = require('./i18n');
-const { LEITURA, comandoJs, aplicarEscuro, prepararServico } = require('./player');
+const { LEITURA, comandoJs, juntarMusica, escolherMusica, aplicarEscuro, prepararServico } = require('./player');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -45,7 +45,8 @@ let state = null;                 // preferências salvas
 const systemLocales = () => { try { return app.getPreferredSystemLanguages?.().length ? app.getPreferredSystemLanguages() : [app.getLocale()]; } catch { return [process.env.LANG || '']; } };
 const lang = () => I18N.resolveLang(state?.lang, systemLocales());
 const tr = (k, v) => I18N.t(lang(), k, v);
-let layout = { sidebar: SIDEBAR_W, player: 0 };
+let barraH = 0;                   // altura do player no rodapé, medida pelo shell
+const BARRA_INFERIOR = 94;        // barra de navegação em tela estreita
 let sleepTimer = null;
 let tray = null;
 const mediaTokens = new Map();
@@ -152,10 +153,13 @@ function ensureView(id, acc) {
   return v;
 }
 
+// O shell ocupa a janela toda e o serviço fica por cima, só na área do conteúdo:
+// assim a barra lateral e o player do rodapé aparecem em qualquer tela sem cobrir nada.
 function currentBounds() {
   const [w, h] = win.getContentSize();
   const side = w <= 760 ? 0 : (w <= RAIL_BREAKPOINT ? SIDEBAR_RAIL : SIDEBAR_W);
-  return { x: side, y: 0, width: Math.max(0, w - side), height: Math.max(0, h) };
+  const rodape = barraH + (w <= 760 ? BARRA_INFERIOR : 0);
+  return { x: side, y: 0, width: Math.max(0, w - side), height: Math.max(0, h - rodape) };
 }
 function placeActive() {
   if (!activeId || !win) return;
@@ -170,11 +174,9 @@ function showService(id) {
   const v = ensureView(id, acc);
   if (!win.contentView.children.includes(v)) win.contentView.addChildView(v);
   activeId = key; state.lastService = id; saveState();
-  placeActive();
-  // O shell fica por cima só na página inicial/catálogo/ajustes; no serviço, a barra lateral é o shell recortado.
-  win.contentView.removeChildView(shellView); win.contentView.addChildView(shellView);
-  setShellBounds('service');
+  setShellBounds();
   sendLayout();
+  enviarPlayer();
 }
 // Pedido do Marvin: abre a busca do serviço dentro do app e tenta tocar o primeiro resultado.
 function tocarBusca(pedido) {
@@ -196,20 +198,14 @@ function tocarBusca(pedido) {
 function showShell() {
   if (activeId) { const v = views.get(activeId); if (v && win.contentView.children.includes(v)) win.contentView.removeChildView(v); }
   activeId = null;
-  setShellBounds('full');
+  setShellBounds();
   sendLayout();
+  enviarPlayer();
 }
-function setShellBounds(mode) {
+function setShellBounds() {
   const [w, h] = win.getContentSize();
-  if (mode === 'full') shellView.setBounds({ x: 0, y: 0, width: w, height: h });
-  else {
-    const side = w <= 760 ? 0 : (w <= RAIL_BREAKPOINT ? SIDEBAR_RAIL : SIDEBAR_W);
-    // em tela estreita, a barra inferior (68px) fica por cima do serviço
-    if (w <= 760) shellView.setBounds({ x: 0, y: h - 76, width: w, height: 76 });
-    else shellView.setBounds({ x: 0, y: 0, width: side, height: h });
-    const v = views.get(activeId);
-    if (v) v.setBounds(w <= 760 ? { x: 0, y: 0, width: w, height: h - 76 } : currentBounds());
-  }
+  shellView.setBounds({ x: 0, y: 0, width: w, height: h });
+  placeActive();
 }
 
 function hibernate(id) {
@@ -218,7 +214,13 @@ function hibernate(id) {
     try { v.webContents.close(); } catch {}
     views.delete(k);
     if (activeId === k) activeId = null;
+    // O player continua na tela com a última música; tocar de novo reabre o serviço.
+    if (k === miniKey && musicas.has(k)) musicas.set(k, { ...musicas.get(k), playing: false, dorme: true }); else musicas.delete(k);
   }
+}
+function esquecerMusica(id) {
+  for (const k of [...musicas.keys()]) if (k.startsWith(id + ':')) musicas.delete(k);
+  atualizarMini();
 }
 
 function playerCmd(js) { const v = views.get(activeId); if (v) v.webContents.executeJavaScript(js).catch(() => {}); }
@@ -236,7 +238,7 @@ async function createWindow() {
   shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(shellView);
   shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
-  shellView.webContents.on('did-finish-load', () => { sendLayout(); notifyShell(); });
+  shellView.webContents.on('did-finish-load', () => { sendLayout(); notifyShell(); ultimoEnvio = ''; enviarPlayer(); });
   const [w, h] = win.getContentSize(); shellView.setBounds({ x: 0, y: 0, width: w, height: h });
   // A janela não carrega página própria (tudo fica no shellView), então 'ready-to-show' nunca dispara.
   // Mostra quando o shell termina de carregar, com uma garantia de 4s.
@@ -247,7 +249,10 @@ async function createWindow() {
   };
   shellView.webContents.once('did-finish-load', reveal);
   setTimeout(reveal, 4000);
-  win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; if (activeId) setShellBounds('service'); else setShellBounds('full'); sendLayout(); });
+  win.on('resize', () => { const [W, H] = win.getContentSize(); state.bounds = { width: W, height: H }; setShellBounds(); sendLayout(); });
+  // Fechar a janelinha no X vale até a pessoa voltar ao app; depois ela aparece de novo ao sair.
+  win.on('focus', () => { miniFechado = false; atualizarMini(); });
+  win.on('blur', () => atualizarMini());
   win.on('close', saveState);
   win.on('closed', () => { win = null; destruirMini(); });
   nativeTheme.themeSource = nativeThemeSource(state.theme);
@@ -290,7 +295,8 @@ function retemarServicos() {
   for (const v of views.values()) aplicarEscuro(v.webContents, temaEscuro());
 }
 
-let mini = null, miniKey = null, miniFechado = false, lendo = false;
+let mini = null, miniKey = null, miniFechado = false, ultimoEnvio = '';
+const musicas = new Map();        // 'serviceId:contaIndex' -> última música conhecida do serviço
 const miniCores = () => themeById(state.theme === 'system' ? (temaEscuro() ? 'dark' : 'light') : state.theme).colors;
 function destruirMini() { if (mini && !mini.isDestroyed()) mini.destroy(); mini = null; }
 function criarMini() {
@@ -306,45 +312,77 @@ function criarMini() {
   mini.on('closed', () => { mini = null; });
   mini.loadFile(path.join(__dirname, 'mini', 'index.html'));
 }
-// Escolhe o serviço que está tocando; se nenhum, mantém o último pausado.
+// Lê a música de um serviço. Num computador ocupado o site demora a responder: não empilha pedidos
+// e, enquanto espera, vale o que já se sabia.
+async function lerServico(key, v) {
+  const wc = v.webContents;
+  if (wc.isDestroyed()) return;
+  let leitura;
+  if (!v.__lendo) {
+    v.__lendo = true;
+    const pedido = wc.executeJavaScript(LEITURA).catch(() => undefined).finally(() => { v.__lendo = false; });
+    leitura = await Promise.race([pedido, new Promise(r => setTimeout(r, 800))]);
+  }
+  if (wc.isDestroyed() || views.get(key) !== v) return;
+  const svc = SERVICES.find(s => s.id === key.split(':')[0]);
+  const info = juntarMusica(musicas.get(key), leitura, { audivel: wc.isCurrentlyAudible(), titulo: wc.getTitle(), servico: svc.name });
+  if (info) musicas.set(key, info);
+}
+function estadoDoPlayer() {
+  const m = miniKey && musicas.get(miniKey);
+  if (!m) return null;
+  const [id, acc] = miniKey.split(':');
+  return { id, acc: Number(acc), title: m.title, artist: m.artist, art: m.art, playing: m.playing, service: SERVICES.find(s => s.id === id).name };
+}
+// Player do rodapé do app. No próprio serviço que toca, o player dele já está na tela.
+function enviarPlayer() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  const p = estadoDoPlayer();
+  const dados = p && { ...p, aqui: activeId === miniKey };
+  const texto = JSON.stringify(dados);
+  if (texto === ultimoEnvio) return;
+  ultimoEnvio = texto;
+  shellView.webContents.send('player', dados);
+}
 async function atualizarMini() {
-  if (lendo || !win) return;
-  lendo = true;
-  try {
-    const achados = [];
-    for (const [key, v] of views) {
-      if (v.webContents.isDestroyed()) continue;
-      const info = await Promise.race([v.webContents.executeJavaScript(LEITURA), new Promise(r => setTimeout(r, 800, null))]).catch(() => null);
-      if (info) achados.push({ key, ...info });
-    }
-    const atual = achados.find(a => a.playing) || achados.find(a => a.key === miniKey);
-    if (!win) return;
-    if (!atual) { miniKey = null; destruirMini(); return; }
-    if (atual.key !== miniKey) miniFechado = false;
-    miniKey = atual.key;
-    // Não aparece enquanto a pessoa já está olhando o próprio serviço.
-    const olhando = win.isFocused() && activeId === atual.key;
-    if (miniFechado || olhando) { if (mini) mini.hide(); return; }
-    if (!mini) criarMini();
-    if (mini.webContents.isLoading()) return;
-    const svc = SERVICES.find(s => s.id === atual.key.split(':')[0]);
-    mini.webContents.send('mini-estado', { title: atual.title, artist: atual.artist, art: atual.art, playing: atual.playing, service: svc.name, colors: miniCores(), lang: lang() });
-    if (!mini.isVisible()) mini.showInactive();
-  } finally { lendo = false; }
+  if (!win) return;
+  await Promise.all([...views].map(([key, v]) => lerServico(key, v)));
+  if (!win) return;
+  miniKey = escolherMusica(musicas, miniKey);
+  enviarPlayer();
+  const p = estadoDoPlayer();
+  // A janelinha flutuante é para quando a pessoa está em outro programa; dentro do app há o player do rodapé.
+  if (!p || miniFechado || win.isFocused()) { if (mini) mini.hide(); return; }
+  if (!mini) criarMini();
+  if (mini.webContents.isLoading()) return;
+  mini.webContents.send('mini-estado', { ...p, colors: miniCores(), lang: lang() });
+  if (!mini.isVisible()) mini.showInactive();
+}
+function abrirServicoTocando() {
+  const p = estadoDoPlayer();
+  if (!p || !win) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  shellView.webContents.send('abrir-servico', { id: p.id, acc: p.acc });
+}
+function comandarPlayer(cmd) {
+  if (!win || !miniKey) return;
+  if (cmd === 'open') return abrirServicoTocando();
+  const v = views.get(miniKey), m = musicas.get(miniKey);
+  if (!v) return abrirServicoTocando();   // o serviço dormiu para poupar memória
+  const js = comandoJs(cmd, m?.playing);
+  if (!js) return;
+  v.webContents.executeJavaScript(js, true).then(ok => {
+    if (!ok && cmd === 'toggle') return abrirServicoTocando();
+    setTimeout(atualizarMini, 250);
+  }).catch(() => {});
 }
 ipcMain.on('mini-cmd', (e, cmd) => {
   if (!mini || e.sender !== mini.webContents) return;
   if (cmd === 'close') { miniFechado = true; mini.hide(); return; }
-  const v = views.get(miniKey);
-  if (!v || !win) return;
-  if (cmd === 'open') {
-    const [id] = miniKey.split(':');
-    if (win.isMinimized()) win.restore();
-    win.show(); win.focus(); showService(id); mini.hide(); return;
-  }
-  const js = comandoJs(cmd);
-  if (js) v.webContents.executeJavaScript(js, true).then(() => setTimeout(atualizarMini, 250)).catch(() => {});
+  comandarPlayer(cmd);
 });
+ipcMain.on('player-cmd', (e, cmd) => { if (shellView && e.sender === shellView.webContents) comandarPlayer(cmd); });
 setInterval(atualizarMini, 1000);
 
 // ---------- IPC ----------
@@ -375,13 +413,14 @@ ipcMain.handle('save', (_e, patch) => {
 ipcMain.on('show-service', (_e, id) => showService(id));
 ipcMain.on('show-shell', () => showShell());
 ipcMain.on('hibernate', (_e, id) => { hibernate(id); notifyShell(); });
-ipcMain.on('remove-service', (_e, id) => { hibernate(id); notifyShell(); });
+ipcMain.on('remove-service', (_e, id) => { hibernate(id); esquecerMusica(id); notifyShell(); });
 // Apaga os logins guardados de um serviço (todas as contas): fecha as visões
 // e limpa cookies/cache/armazenamento de cada sessão isolada. A conta continua
 // listada (remover da lista deslocaria os índices e misturaria sessões).
 ipcMain.handle('clear-sessions', async (_e, id) => {
   if (!SERVICES.some(s => s.id === id)) return false;
   hibernate(id);
+  esquecerMusica(id);
   const total = Math.max(accounts(id).length, 1);
   for (let i = 0; i < total; i++) {
     const ses = session.fromPartition(partitionOf(id, i));
@@ -392,7 +431,7 @@ ipcMain.handle('clear-sessions', async (_e, id) => {
   return true;
 });
 ipcMain.on('account-changed', (_e, id) => { if (activeId && activeId.startsWith(id + ':')) showService(id); });
-ipcMain.on('shell-mode', (_e, mode) => { if (mode === 'service' && activeId) setShellBounds('service'); else if (mode === 'full') setShellBounds('full'); });
+ipcMain.on('barra-altura', (_e, h) => { const n = Math.max(0, Math.min(400, Math.round(Number(h) || 0))); if (n !== barraH) { barraH = n; placeActive(); } });
 ipcMain.on('media', (_e, cmd) => {
   if (cmd === 'pause') pauseEverything();
   else if (cmd === 'playpause') playerCmd(`(()=>{const m=[...document.querySelectorAll('audio,video')];if(!m.length)return;const p=m.find(x=>!x.paused);if(p)m.forEach(x=>x.pause());else m[0].play()})()`);

@@ -93,6 +93,15 @@
   </supports>
 
   <releases>
+    <release version="0.3.1" date="2026-12-30">
+      <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.3.1</url>
+      <description>
+        <ul>
+          <li>The player now stays at the bottom of the app on every screen, including the home page</li>
+          <li>It no longer disappears on slow computers, while paused, or when a site does not report the song</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-20">
       <url type="details">https://github.com/tonysantquees95-code/vibemusic-hub/releases/tag/v0.3.0</url>
       <description>

@@ -29,6 +29,7 @@ let rt = { active: {}, activeId: null };
 let view = 'home', ov = null, q = '', hl = 0, tour = 0, confirm = null;
 let sleepSel = 0, sleepLeft = 0, wv = { s: 'idle' }, upd = '';
 let lay = { w: 1180, mode: 'full' };
+let nowPlaying = null, dockSrc = 'svc';
 let localFilter = 'all', localQ = '', currentLocalId = null, localQueue = [], miniMode = false, subtitleUrl = '';
 const THEME_API = window.VMH_THEMES;
 const I18N = window.VMH_I18N;
@@ -96,6 +97,7 @@ function relabelDock() {
   const L = { prev: 'dock.prev', toggle: 'dock.toggle', next: 'dock.next', shuffle: 'dock.shuffle', repeat: 'dock.repeat', pip: 'dock.pip', mini: 'dock.mini', full: 'dock.full' };
   for (const [k, key] of Object.entries(L)) dock.querySelector(`[data-player="${k}"]`)?.setAttribute('aria-label', T(key));
   $('dockSeek')?.setAttribute('aria-label', T('dock.pos')); $('dockRate')?.setAttribute('aria-label', T('dock.rate')); $('dockVolume')?.setAttribute('aria-label', T('dock.volume'));
+  $('nowBar')?.setAttribute('aria-label', T('aria.nowBar')); drawNowBar();
   if (!currentLocalId) { $('dockTitle').textContent = T('dock.none'); $('dockSub').textContent = T('dock.pick'); }
 }
 
@@ -266,6 +268,7 @@ document.addEventListener('click', e => {
   if (b.id === 'navSet') return go('set');
   if (b.id === 'navSleep') return ovOpen('sl');
   if (b.id === 'navPause') return window.vmh.media('pause');
+  if (d.now) return window.vmh.player(d.now);
   if (d.go) return go(d.go);
   if (d.tour) return tourAct(d.tour);
   if ('close' in d) return ovClose();
@@ -308,6 +311,17 @@ setInterval(() => {
 
 window.vmh.on('layout', l => { lay = l; if (l.mode === 'full' && view.startsWith('svc:')) view = 'home'; draw(); });
 window.vmh.on('runtime', r => { rt = r; if (anyAudible()) pauseLocal(); side(); if (view === 'home' || view.startsWith('manage:')) main(); });
+window.vmh.on('player', p => {
+  const comecou = p?.playing && !(nowPlaying?.playing && nowPlaying.id === p.id);
+  nowPlaying = p;
+  if (comecou) pauseLocal();   // um som de cada vez
+  if (p?.playing && $('localMedia')?.paused !== false) dockSrc = 'svc';
+  drawNowBar(); updateDock();
+});
+window.vmh.on('abrir-servico', ({ id, acc }) => {
+  if ((st.accSel[id] || 0) !== acc) { st.accSel[id] = acc; persist(); }
+  ovClose(); go('svc:' + id);
+});
 window.vmh.on('palette', () => { view = 'home'; draw(); ovOpen('q'); });
 window.vmh.on('sleep-done', () => { sleepLeft = 0; sleepSel = 0; pauseLocal(); side(); });
 window.vmh.on('pause-local', () => pauseLocal());
@@ -374,7 +388,7 @@ function renderDock() {
   const media = $('localMedia');
   media.volume = st.local?.volume ?? 1; media.playbackRate = st.local?.rate ?? 1;
   $('dockVolume').value = media.volume; $('dockRate').value = String(media.playbackRate);
-  media.addEventListener('play', () => { window.vmh.localPlaying(); updateDock(); });
+  media.addEventListener('play', () => { window.vmh.localPlaying(); dockSrc = 'local'; drawNowBar(); updateDock(); });
   media.addEventListener('pause', () => { saveResume(); updateDock(); });
   media.addEventListener('timeupdate', () => { updateDockTime(); if (Math.floor(media.currentTime) % 5 === 0) saveResume(false); });
   media.addEventListener('loadedmetadata', () => { const item = localById(currentLocalId); if (item) { item.duration = media.duration; persist(); } updateDockTime(); });
@@ -384,10 +398,31 @@ function renderDock() {
   $('dockVolume').addEventListener('input', e => { media.volume = Number(e.target.value); st.local.volume = media.volume; persist(); });
   $('dockRate').addEventListener('change', e => { media.playbackRate = Number(e.target.value); st.local.rate = media.playbackRate; persist(); });
 }
+/* player do serviço que está tocando: aparece em toda tela, menos dentro do próprio serviço */
+function drawNowBar() {
+  const bar = $('nowBar'); if (!bar) return;
+  const p = nowPlaying, s = p && get(p.id);
+  const on = !!(s && !p.aqui && (dockSrc === 'svc' || !localById(currentLocalId)));
+  bar.classList.toggle('hide', !on);
+  if (!on) return;
+  if (!bar.firstChild) bar.innerHTML = `<button class="now-open" data-now="open"><span class="now-cover" id="nowCover"></span><span class="now-txt"><b id="nowTitle"></b><span id="nowSub"></span></span></button>
+  <div class="dock-controls"><button class="icon-btn" data-now="previous">${IC.prev}</button><button class="icon-btn main-play" data-now="toggle"></button><button class="icon-btn" data-now="next">${IC.next}</button></div>`;
+  const btn = c => bar.querySelector(`[data-now="${c}"]`);
+  for (const [c, k] of [['open', 'mini.open'], ['previous', 'mini.prev'], ['toggle', 'mini.toggle'], ['next', 'mini.next']]) { btn(c).setAttribute('aria-label', T(k)); btn(c).title = T(k); }
+  $('nowTitle').textContent = p.title;
+  $('nowSub').textContent = [p.artist, s.name].filter(Boolean).join(' · ');
+  btn('toggle').innerHTML = p.playing ? IC.pause : IC.play;
+  const cover = $('nowCover'), art = /^(https:|data:)/.test(p.art) ? p.art : '';
+  if (cover.dataset.art !== art + '|' + s.id) {
+    cover.dataset.art = art + '|' + s.id;
+    cover.innerHTML = mono(s);
+    if (art) { const img = new Image(); img.alt = ''; img.onload = () => { if (cover.dataset.art === art + '|' + s.id) cover.replaceChildren(img); }; img.src = art; }
+  }
+}
 function updateDock() {
   const dock = $('playerDock'), media = $('localMedia'), item = localById(currentLocalId);
   if (!dock || !media) return;
-  dock.classList.toggle('hide', !item);
+  dock.classList.toggle('hide', !item || (dockSrc === 'svc' && !!nowPlaying));
   dock.classList.toggle('video', item?.kind === 'video');
   dock.classList.toggle('mini', miniMode);
   if (item) { $('dockTitle').textContent = item.title; $('dockSub').textContent = [item.artist, item.album].filter(Boolean).join(' · ') || item.path; }
@@ -495,6 +530,8 @@ document.addEventListener('drop', async e => {
   st.local = Object.assign({ items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false }, st.local || {});
   localQueue = st.local.queue || [];
   renderDock();
+  new ResizeObserver(() => window.vmh.dockHeight($('dockRow').offsetHeight)).observe($('dockRow'));
+  drawNowBar();
   if (info.pendingOpen?.length) { addLocalItems(info.pendingOpen); view = 'local'; }
   st.theme = applyTheme(st.theme);
   $('logoSide').innerHTML = logoSvg(38);
