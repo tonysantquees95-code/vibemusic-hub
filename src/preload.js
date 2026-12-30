@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('vmh', {
   pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
   miniplayer: (on) => ipcRenderer.send('miniplayer', on),
   localPlaying: () => ipcRenderer.send('local-playing'),
+  homeNews: () => ipcRenderer.invoke('home-news'),
   updateCheck: () => ipcRenderer.invoke('update-check'),
   updateDownload: () => ipcRenderer.invoke('update-download'),
   openPath: (path) => ipcRenderer.invoke('open-path', path),

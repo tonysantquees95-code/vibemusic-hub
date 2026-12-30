@@ -13,6 +13,7 @@ const { compareVersions, assetFor, parseChecksums, sha256File, isTrustedGithubDo
 const { normalizeTheme, nativeThemeSource, themeById } = require('./themes');
 const { pedidoDeTocar, urlDeBusca, TOCAR_PRIMEIRO } = require('./tocar');
 const I18N = require('./i18n');
+const INICIO = require('./inicio');
 const { LEITURA, comandoJs, juntarMusica, escolherMusica, aplicarEscuro, prepararServico } = require('./player');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vmh-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -57,11 +58,12 @@ const pedidoInicial = pedidoDeTocar(process.argv);
 // ---------- preferências ----------
 const stateFile = () => path.join(app.getPath('userData'), 'vibemusic-state.json');
 function loadState() {
-  const def = { lang: 'auto', installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
+  const def = { lang: 'auto', casa: INICIO.normalizarCasa(null, Boolean(FLATPAK_ID)), installed: ['deezer', 'spotify'], accounts: {}, accSel: {}, theme: 'system', flags: { notif: true, discord: false, dnd: false }, tourDone: false, hibMin: '15', lastService: 'deezer', bounds: { width: 1180, height: 760 }, local: { items: [], folders: [], favorites: [], recents: [], playlists: [], queue: [], resume: {}, volume: 1, rate: 1, repeat: 'off', shuffle: false } };
   try {
     const loaded = Object.assign(def, JSON.parse(fs.readFileSync(stateFile(), 'utf8')));
     loaded.theme = normalizeTheme(loaded.theme);
     loaded.lang = I18N.normalizePref(loaded.lang);
+    loaded.casa = INICIO.normalizarCasa(loaded.casa, Boolean(FLATPAK_ID));
     loaded.local = Object.assign(def.local, loaded.local || {});
     for (const item of loaded.local.items || []) if (item && item.path && kindOf(item.path)) approvedMedia.add(path.resolve(item.path));
     return loaded;
@@ -396,7 +398,7 @@ ipcMain.handle('widevine', async () => {
   } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
 });
 ipcMain.handle('save', (_e, patch) => {
-  const allowed = ['lang', 'installed', 'accounts', 'accSel', 'theme', 'flags', 'tourDone', 'hibMin', 'lastService', 'local'];
+  const allowed = ['lang', 'casa', 'installed', 'accounts', 'accSel', 'theme', 'flags', 'tourDone', 'hibMin', 'lastService', 'local'];
   const clean = {};
   for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) clean[key] = patch[key];
   if (clean.local) {
@@ -405,6 +407,7 @@ ipcMain.handle('save', (_e, patch) => {
   }
   if (Object.prototype.hasOwnProperty.call(clean, 'theme')) clean.theme = normalizeTheme(clean.theme);
   if (Object.prototype.hasOwnProperty.call(clean, 'lang')) clean.lang = I18N.normalizePref(clean.lang);
+  if (clean.casa) clean.casa = INICIO.normalizarCasa(clean.casa, Boolean(FLATPAK_ID));
   Object.assign(state, clean); patch = clean;
   if (patch.theme) { nativeTheme.themeSource = nativeThemeSource(patch.theme); retemarServicos(); if (win && !win.isDestroyed()) win.setBackgroundColor(themeById(patch.theme).colors.bg); }
   if (Object.prototype.hasOwnProperty.call(patch, 'lang')) trayMenu();
@@ -470,6 +473,30 @@ ipcMain.handle('local-subtitle', async (_e, file) => {
 ipcMain.handle('local-refresh', (_e, paths) => approveItems((Array.isArray(paths) ? paths : []).map(p => { try { return describeFile(p); } catch { return null; } }).filter(Boolean)));
 ipcMain.on('miniplayer', (_e, on) => { if (win) { win.setAlwaysOnTop(Boolean(on), 'floating'); if (on) win.setSize(420, 320); } });
 ipcMain.on('local-playing', () => pauseEverything());
+
+// ---------- notícias da página inicial ----------
+// Lista curta do servidor da Vetorial (só título, endereço, fonte e data). Vale 6 horas; sem internet, fica a última guardada.
+const noticiasFile = () => path.join(app.getPath('userData'), 'noticias.json');
+let noticiasTentativa = 0;
+ipcMain.handle('home-news', async () => {
+  let guardada = null;
+  try { guardada = JSON.parse(fs.readFileSync(noticiasFile(), 'utf8')); } catch {}
+  const itens = INICIO.conferirNoticias(guardada);
+  // lista vazia vale só meia hora: pode ter saído notícia nova
+  const nova = guardada && Date.now() - guardada.em < (itens.length ? INICIO.VALIDADE : 1800000) && Date.now() >= guardada.em;
+  if (nova) return { itens, offline: false };
+  if (Date.now() - noticiasTentativa < 60000) return { itens, offline: true };
+  noticiasTentativa = Date.now();
+  try {
+    const res = await fetch(INICIO.NOTICIAS_URL, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(String(res.status));
+    const dados = await res.json();
+    if (!Array.isArray(dados.itens)) throw new Error('resposta');
+    fs.writeFileSync(noticiasFile(), JSON.stringify({ em: Date.now(), itens: dados.itens.slice(0, 20) }));
+    noticiasTentativa = 0;
+    return { itens: INICIO.conferirNoticias(dados), offline: false };
+  } catch { return { itens, offline: true }; }
+});
 
 async function latestRelease() {
   const res = await fetch('https://api.github.com/repos/tonysantquees95-code/vibemusic-hub/releases/latest', { headers: { 'User-Agent': 'VibeMusic-Hub', Accept: 'application/vnd.github+json' } });

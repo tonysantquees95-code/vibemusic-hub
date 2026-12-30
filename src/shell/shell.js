@@ -14,6 +14,7 @@ const IC = {
   guide: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>',
   insta: '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.8 7.2h.01"/></svg>',
   folder: '<svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  close: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   music: '<svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
   video: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
   heart: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>',
@@ -33,6 +34,8 @@ let nowPlaying = null, dockSrc = 'svc';
 let localFilter = 'all', localQ = '', currentLocalId = null, localQueue = [], miniMode = false, subtitleUrl = '';
 const THEME_API = window.VMH_THEMES;
 const I18N = window.VMH_I18N;
+const INICIO = window.VMH_INICIO;
+let dicaN = INICIO.dicaDoDia(new Date()), noticias = { itens: [], offline: false };
 let LANG = 'pt-BR';
 const T = (k, v) => I18N.t(LANG, k, v);
 const themeName = th => I18N.themeText(LANG, th.id);
@@ -44,7 +47,7 @@ const get = id => S.find(x => x.id === id);
 const accs = id => st.accounts[id] || [T('acc.personal')];
 const mono = s => `<span class="mono" style="background:${s.c}">${s.m}</span>`;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const persist = () => window.vmh.save({ lang: st.lang, installed: st.installed, accounts: st.accounts, accSel: st.accSel, theme: st.theme, flags: st.flags, hibMin: st.hibMin, tourDone: st.tourDone, lastService: st.lastService, local: st.local });
+const persist = () => window.vmh.save({ lang: st.lang, installed: st.installed, accounts: st.accounts, accSel: st.accSel, theme: st.theme, casa: st.casa, flags: st.flags, hibMin: st.hibMin, tourDone: st.tourDone, lastService: st.lastService, local: st.local });
 const audible = id => !!(rt.active[id] && rt.active[id].audible);
 const anyAudible = () => Object.keys(rt.active).some(audible);
 const eq = () => `<span class="eqm" aria-label="${T('aria.playing')}"><i></i><i></i><i></i></span>`;
@@ -90,7 +93,7 @@ async function setLang(pref) {
   st.lang = I18N.normalizePref(pref);
   const r = await window.vmh.save({ lang: st.lang });
   LANG = (r && r.lang) || I18N.resolveLang(st.lang, navigator.languages);
-  applyLangStatic(); relabelDock(); draw();
+  applyLangStatic(); relabelDock(); draw(); buscarNoticias();
 }
 function relabelDock() {
   const dock = $('playerDock'); if (!dock) return;
@@ -120,18 +123,44 @@ function side() {
 }
 
 /* ---------- telas ---------- */
+/* ---------- início: dicas, notícias e apps da Vetorial Tech ---------- */
+const cabecalho = (parte) => `<div class="novo-top"><h2>${T('casa.' + parte)}</h2><button class="icon-btn mini-x" data-casa="${parte}" title="${T('casa.hide')}" aria-label="${esc(T('casa.hideOne', { name: T('casa.' + parte) }))}">${IC.close}</button></div>`;
+const diaCurto = (ms) => new Date(ms).toLocaleDateString(LANG, { day: 'numeric', month: 'long' });
+function noticiasHtml() {
+  // As notícias são em português: com o app em inglês, esta parte não aparece.
+  if (!st.casa.noticias || LANG !== 'pt-BR' || !noticias.itens.length) return '';
+  return `<section class="card">${cabecalho('noticias')}<div class="news">${noticias.itens.map((n, i) => `<button data-news="${i}"><b>${esc(n.titulo)}</b><span>${esc(n.fonte)} · ${diaCurto(n.data)}</span></button>`).join('')}</div>
+  <span class="note">${T(noticias.offline ? 'casa.newsOff' : 'casa.newsNote')}</span></section>`;
+}
+function dicaHtml() {
+  if (!st.casa.dicas) return '';
+  const [ic, k] = INICIO.DICAS[dicaN];
+  return `<section class="card dica">${cabecalho('dicas')}<div class="dica-corpo"><span class="ico">${IC[ic]}</span><div><b>${T(`dica.${k}T`)}</b><p>${T(`dica.${k}D`)}</p></div></div>
+  <div class="row"><button class="btn" data-dica>${T('casa.nextTip')}</button></div></section>`;
+}
+function suiteHtml() {
+  if (!st.casa.suite) return '';
+  return `<section class="suite">${cabecalho('suite')}<div class="suite-grid">${INICIO.suiteDoDia(new Date()).map(a => `<button class="suite-app" data-ext="${INICIO.SITE + a.pagina}"><img src="apps/${a.id}.png" alt="" width="44" height="44"><span><b>${a.nome}</b><small>${T('suite.' + a.id)}</small></span></button>`).join('')}</div></section>`;
+}
+async function buscarNoticias() {
+  if (!st.casa.noticias || LANG !== 'pt-BR') return;
+  const antes = JSON.stringify(noticias);
+  noticias = await window.vmh.homeNews().catch(() => noticias);
+  if (view === 'home' && JSON.stringify(noticias) !== antes) main();
+}
 function homeView() {
   const h = new Date().getHours(), g = T(h < 12 ? 'home.morning' : h < 18 ? 'home.afternoon' : 'home.evening');
   const L = S.filter(isOn), c = get(st.lastService);
+  const novas = noticiasHtml() + dicaHtml();
   const stateOf = s => T(audible(s.id) ? 'home.stPlaying' : rt.active[s.id] ? 'home.stOpen' : 'home.stClosed');
   return `<div class="wrap">
  <div class="topline"><span class="vt">${vLogo(24)} Vetorial Tech</span><a class="soc" data-ext="https://www.instagram.com/vetorial_tech/" role="button" tabindex="0" aria-label="${T('aria.insta')}">${IC.insta}</a></div>
  <section class="hero">${logoSvg(112)}<div class="txt"><span class="muted">${g}!</span><h1>VibeMusic Hub</h1><p class="muted" style="margin:0">${T('home.tagline')}</p><div class="row" style="margin-top:8px">${c && isOn(c) ? `<button class="btn pri" data-go="svc:${c.id}">${IC.play} ${T('home.continue', { name: c.name })}</button>` : `<button class="btn pri" data-go="add">${IC.plus} ${T('nav.add')}</button>`}<button class="btn" data-tour="open">${IC.guide} ${T('home.guide')}</button></div></div></section>
- <h2>${T('home.yourFiles')}</h2><div class="card"><div class="top"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div><b>${T('home.localLib')}</b><div class="note">${T('home.filesCount', { n: (st.local?.items || []).length })}</div></div></div><div class="row"><button class="btn pri" data-go="local">${IC.play} ${T('home.openLib')}</button><button class="btn" data-local-pick="files">${IC.plus} ${T('home.addFiles')}</button></div></div>
+ ${novas ? `<div class="duas">${novas}</div>` : ''}
  <h2>${T('home.yourServices')}</h2>
  <div class="grid">${L.map(s => `<div class="card"><div class="top">${mono(s)}<div><b>${s.name}</b><div class="note">${stateOf(s)} · ${T('home.accounts', { n: accs(s.id).length })}</div></div></div><div class="row"><button class="btn pri" data-go="svc:${s.id}">${IC.play} ${T('home.open')}</button><button class="btn" data-go="manage:${s.id}">${T('home.manage')}</button></div></div>`).join('')}<div class="card"><div class="top"><span class="mono" style="background:var(--surface2);color:var(--accent)">${IC.plus}</span><b>${T('nav.add')}</b></div><button class="btn" data-go="add">${T('home.catalog')}</button></div></div>
- <h2>${T('home.tips')}</h2>
- <div class="tips"><div class="tip"><span class="ico">${IC.search}</span><div><b>Ctrl+K</b><div class="note">${T('home.tipK')}</div></div></div><div class="tip"><span class="ico">${IC.moon}</span><div><b>${T('nav.sleep')}</b><div class="note">${T('home.tipSleep')}</div></div></div><div class="tip"><span class="ico">${IC.leaf}</span><div><b>${T('home.tipMem')}</b><div class="note">${T('home.tipMemNote')}</div></div></div></div>
+ <h2>${T('home.yourFiles')}</h2><div class="card"><div class="top"><span class="mono" style="background:var(--accent)">${IC.folder}</span><div><b>${T('home.localLib')}</b><div class="note">${T('home.filesCount', { n: (st.local?.items || []).length })}</div></div></div><div class="row"><button class="btn pri" data-go="local">${IC.play} ${T('home.openLib')}</button><button class="btn" data-local-pick="files">${IC.plus} ${T('home.addFiles')}</button></div></div>
+ ${suiteHtml()}
  <div class="row" style="align-items:center"><span class="note">VibeMusic Hub ${info.version || ''}</span><button class="btn" data-go="set">${T('nav.settings')}</button></div></div>`;
 }
 function addView() {
@@ -171,6 +200,7 @@ function setView() {
   return `<div class="wrap"><h1>${T('set.title')}</h1>
  <section class="set"><h2>${T('set.lang')}</h2><div class="note">${T('set.langNote')}</div>${opts(T('aria.lang'), langs, st.lang || 'auto', 'lang')}</section>
  <section class="set"><h2>${T('set.look')}</h2><div class="note">${T('set.lookNote')}</div>${themeCards()}</section>
+ <section class="set"><h2>${T('nav.home')}</h2><div class="note">${T('casa.setNote')}</div>${INICIO.PARTES.map(p => `<div class="linha-casa"><b>${T('casa.' + p)}</b>${opts(T('casa.' + p), [['1:' + p, T('casa.show')], ['0:' + p, T('casa.hide')]], (st.casa[p] ? '1:' : '0:') + p, 'casaset')}</div>`).join('')}</section>
  <section class="set"><h2>${T('set.mem')}</h2><div class="note">${T('set.memNote')}</div>${opts(T('aria.hibAfter'), [['0', T('set.never')], ['15', T('set.min', { n: 15 })], ['30', T('set.min', { n: 30 })], ['60', T('set.hour')]], String(st.hibMin), 'hmin')}</section>
  <section class="set"><h2>${T('set.wv')}</h2><div class="note">${T('set.wvNote')}</div>${wvUI()}</section>
  <section class="set"><h2>${T('set.keys')}</h2><div class="note">${T('set.keysNote')}</div></section>
@@ -245,8 +275,14 @@ function layout() {
   document.body.className = `bp-${bp} ${lay.mode}`;
 }
 function draw() { layout(); side(); main(); }
+let avisoT = null;
+function aviso(texto) {
+  const a = $('aviso'); a.textContent = texto; a.classList.add('show');
+  clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('show'), 5000);
+}
 function go(v) {
   view = v; confirm = null;
+  if (v === 'home') buscarNoticias();
   if (v.startsWith('svc:')) { const id = v.slice(4); st.lastService = id; persist(); window.vmh.showService(id); }
   else window.vmh.showShell();
   draw();
@@ -269,6 +305,10 @@ document.addEventListener('click', e => {
   if (b.id === 'navSleep') return ovOpen('sl');
   if (b.id === 'navPause') return window.vmh.media('pause');
   if (d.now) return window.vmh.player(d.now);
+  if (d.news) { const n = noticias.itens[+d.news]; if (n) window.vmh.openExternal(n.link); return; }
+  if ('dica' in d) { dicaN = (dicaN + 1) % INICIO.DICAS.length; main(); return document.querySelector('[data-dica]')?.focus(); }
+  if (d.casa) { st.casa[d.casa] = false; persist(); main(); return aviso(T('casa.hidden')); }
+  if (d.casaset) { const [v, p] = d.casaset.split(':'); st.casa[p] = v === '1'; persist(); main(); return buscarNoticias(); }
   if (d.go) return go(d.go);
   if (d.tour) return tourAct(d.tour);
   if ('close' in d) return ovClose();
@@ -534,7 +574,9 @@ document.addEventListener('drop', async e => {
   drawNowBar();
   if (info.pendingOpen?.length) { addLocalItems(info.pendingOpen); view = 'local'; }
   st.theme = applyTheme(st.theme);
+  st.casa = INICIO.normalizarCasa(st.casa, info.flatpak);
   $('logoSide').innerHTML = logoSvg(38);
   draw();
+  buscarNoticias();
   if (!st.tourDone) { tour = 0; ovOpen('tour'); }
 })();

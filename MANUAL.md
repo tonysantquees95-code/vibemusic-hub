@@ -5,6 +5,7 @@
 - `src/linux.js`: detecção de distro/família, desktop, Wayland/X11, arquitetura, gerenciador e ajustes recomendados.
 - `src/local-media.js`: varredura limitada de pastas, formatos, metadados ID3/FLAC, legendas e fila.
 - `src/update.js`: comparação de versões, escolha de pacote por família e SHA-256.
+- `src/inicio.js`: tela Início (dica do dia, apps da Vetorial Tech em rodízio, conferência da lista de notícias). As notícias vêm de `GET /noticias-musica` do `vetorial-servidor`; valem 6 horas e ficam em `noticias.json` no perfil. App novo na lista só com versão para Linux: uma linha em `SUITE`, ícone de 96 px em `src/shell/apps/` e a frase em `i18n.js`.
 - `src/themes.js`: registro compartilhado dos temas Sistema/Escuro/Claro/Vetorial/Cinnamon Mint/Órbita/Mayvis/Forja/Gelo/Contraste, migração de valores antigos e mapeamento para `nativeTheme`.
 - `src/shell/`: barra lateral, início, catálogo, biblioteca/player local, ajustes/diagnóstico, seletor visual de temas, guia e Ctrl+K.
 - `src/services.js`: catálogo dos oito players oficiais.

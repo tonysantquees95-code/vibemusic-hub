@@ -33,3 +33,7 @@ O Flathub não aceita pedido aberto por IA nem manifesto escrito ou ajudado por 
 4. Testar no seu Linux com `flatpak-builder` e rodar o `flatpak-builder-lint` (manifesto, ficha e build).
 5. Fazer um fork do `flathub/flathub` (desmarcando "copiar só a branch master"), criar um branch a partir de `new-pr`, pôr o manifesto e abrir o pedido para `new-pr` com o título "Add io.github.tonysantquees95_code.vibemusic-hub", escrito por você. No pedido, declarar o uso de IA (pode apontar para `AI-DISCLOSURE.md`) e explicar cada permissão.
 6. Responder os revisores você mesmo e, se aprovado, aceitar o convite do repositório em até uma semana.
+
+## Tela Início e divulgação de outros apps (0.4.0)
+
+A parte "Mais da Vetorial Tech" mostra três apps nossos. Nas regras lidas em 2026-12-30 (Requirements e Quality guidelines) não há proibição, mas as capturas da loja não podem ter propaganda. Por isso, dentro do Flatpak essa parte começa escondida, e as capturas da ficha devem ser tiradas com ela escondida.
