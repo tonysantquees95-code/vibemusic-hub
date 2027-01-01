@@ -109,7 +109,7 @@ jobs:
           tail -n 30 /tmp/app.log
           # 124 = continuou aberto até o tempo acabar, que é o esperado
           [ "$codigo" = "124" ] || { echo "::error::O app instalado fechou sozinho (código $codigo)"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.versao.outputs.publicar == 'true'
         with:
           name: vibemusic-linux
